@@ -1,0 +1,39 @@
+name: Sync Law KB from open.law.go.kr
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 매일 03:00 KST
+  workflow_dispatch:     # 수동 테스트 및 시연용 버튼
+
+permissions:
+  contents: write
+
+jobs:
+  sync-kb:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Law API sync script
+        env:
+          LAW_API_OC: ${{ secrets.LAW_API_OC }}
+          KB_PATH: kb.json
+        run: python sync_law_kb.py
+
+      - name: Commit and push if kb.json changed
+        run: |
+          if git diff --quiet kb.json; then
+            echo "변경된 법령 원문이 없습니다."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kb.json
+          git commit -m "chore(kb): sync latest law articles from open.law.go.kr"
+          git push

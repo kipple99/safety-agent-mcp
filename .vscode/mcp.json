@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "safety-assistant": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["${workspaceFolder}/server.py"],
+      "env": {
+        "DB_PATH": "${workspaceFolder}/safety.db",
+        "KB_PATH": "${workspaceFolder}/kb.json"
+      }
+    }
+  }
+}
