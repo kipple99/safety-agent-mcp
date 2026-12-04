@@ -6,6 +6,12 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "safety.db"
+DEMO_SEED_INITIAL_STATUS = {
+    "CHK-001": "미조치",
+    "CHK-002": "점검 예정",
+}
+AUTO_RESET_MINUTES = 10
+DEMO_ALLOW_TIME_OVERRIDE = os.getenv("DEMO_ALLOW_TIME_OVERRIDE", "true").lower() == "true"
 
 
 def get_db_path() -> Path:
@@ -16,6 +22,77 @@ def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def auto_reset_demo_inspections(conn: sqlite3.Connection) -> None:
+    """데모용 시드 점검 항목(CHK-001, CHK-002)이 검증 후 10분 이상 지났으면 초기 상태로 자동 복원"""
+    now = datetime.now()
+    cur = conn.cursor()
+    placeholders = ",".join("?" for _ in DEMO_SEED_INITIAL_STATUS)
+    rows = cur.execute(
+        f"SELECT id, status, verified_at FROM inspections WHERE id IN ({placeholders})",
+        tuple(DEMO_SEED_INITIAL_STATUS.keys()),
+    ).fetchall()
+
+    updated = False
+    for row in rows:
+        insp_id = row["id"]
+        initial_status = DEMO_SEED_INITIAL_STATUS[insp_id]
+        verified_at = row["verified_at"]
+
+        if row["status"] == initial_status or not verified_at:
+            continue
+        try:
+            verified_dt = datetime.strptime(verified_at, "%Y-%m-%d %H:%M")
+        except ValueError:
+            continue
+
+        if now - verified_dt >= timedelta(minutes=AUTO_RESET_MINUTES):
+            cur.execute(
+                """
+                UPDATE inspections
+                SET status = ?,
+                    action_taken = NULL,
+                    evidences_json = '[]',
+                    action_minutes = NULL,
+                    approver_name = NULL,
+                    reject_count = 0,
+                    reject_reason = NULL,
+                    audit_flag = NULL,
+                    verified_at = NULL
+                WHERE id = ?
+                """,
+                (initial_status, insp_id),
+            )
+            updated = True
+
+    if updated:
+        conn.commit()
+
+
+def resolve_elapsed_minutes(
+    created_at: str | None, reported_minutes: float | None
+) -> tuple[float, str | None]:
+    """서버 기준 실제 경과 시간(분)을 계산하고, 보고 시간과 괴리가 크면 감사 경고 반환"""
+    server_elapsed = None
+    if created_at:
+        try:
+            created_dt = datetime.strptime(created_at, "%Y-%m-%d %H:%M")
+            server_elapsed = max(0.0, round((datetime.now() - created_dt).total_seconds() / 60.0, 1))
+        except ValueError:
+            server_elapsed = None
+
+    if reported_minutes is None:
+        return (server_elapsed if server_elapsed is not None else 0.0), None
+
+    reported_val = float(reported_minutes)
+    if server_elapsed is not None and (reported_val - server_elapsed) > 5.0:
+        warn_msg = f"시간 불일치 의심 (보고 {reported_val}분 vs 서버 경과 {server_elapsed}분)"
+        if DEMO_ALLOW_TIME_OVERRIDE:
+            return reported_val, warn_msg
+        return server_elapsed, warn_msg
+
+    return reported_val, None
 
 
 def init_db() -> None:
@@ -193,6 +270,7 @@ def list_pending_inspections(
 ) -> dict[str, Any]:
     init_db()
     conn = get_connection()
+    auto_reset_demo_inspections(conn)
     cur = conn.cursor()
 
     cur.execute(
@@ -291,13 +369,14 @@ def verify_and_close_inspection(
 ) -> dict[str, Any]:
     """
     4중 거짓 보고 방지 검증:
-    1) 물리적 최소 소요 시간 검증
+    1) 물리적 최소 소요 시간 검증 (서버 경과 시간 자동 계산 + 불일치 감사)
     2) SOP 필수 증빙 게이트
     3) 16점 이상 고위험 2단계 승인 (4-Eyes)
     4) 형식적 체크 반복 패턴 감사 플래그
     """
     init_db()
     conn = get_connection()
+    auto_reset_demo_inspections(conn)
     cur = conn.cursor()
 
     cur.execute("SELECT * FROM inspections WHERE id = ?", (inspection_id,))
@@ -309,18 +388,13 @@ def verify_and_close_inspection(
     now = datetime.now()
     now_str = now.strftime("%Y-%m-%d %H:%M")
 
-    # 소요 시간 계산 (명시된 elapsed_minutes가 없으면 등록 시각 대비 실제 경과 분 계산)
-    if elapsed_minutes is None:
-        try:
-            created_dt = datetime.strptime(row["created_at"], "%Y-%m-%d %H:%M")
-            actual_minutes = round(max(0.0, (now - created_dt).total_seconds() / 60.0), 1)
-        except ValueError:
-            actual_minutes = 0.0
-    else:
-        actual_minutes = float(elapsed_minutes)
+    # 서버 경과 시간 계산 및 보고 시간 대조
+    actual_minutes, time_audit_warn = resolve_elapsed_minutes(row["created_at"], elapsed_minutes)
 
     reasons: list[str] = []
     audit_flag = row["audit_flag"]
+    if time_audit_warn:
+        audit_flag = f"{audit_flag} | {time_audit_warn}" if audit_flag else time_audit_warn
 
     # [1중] 물리적 최소 소요 시간 검증
     min_minutes = sop_rule.get("min_action_minutes", 3) if sop_rule else 3
@@ -398,6 +472,7 @@ def verify_and_close_inspection(
                 evidences_json = ?,
                 action_minutes = ?,
                 reject_reason = NULL,
+                audit_flag = ?,
                 verified_at = ?
             WHERE id = ?
             """,
@@ -405,6 +480,7 @@ def verify_and_close_inspection(
                 action_taken,
                 json.dumps(cleaned_evidences, ensure_ascii=False),
                 actual_minutes,
+                audit_flag,
                 now_str,
                 inspection_id,
             ),
@@ -418,6 +494,7 @@ def verify_and_close_inspection(
             "location": row["location"],
             "risk_score": row["risk_score"],
             "elapsed_minutes": actual_minutes,
+            "audit_flag": audit_flag,
             "message": "1차 증빙 및 소요 시간 검증을 통과했습니다. 다만 16점 이상 중대 위험 건은 작업자 단독 종결이 불가하므로 관리자(반장/안전관리자) 실명 확인 후 최종 종결됩니다.",
         }
 
@@ -431,6 +508,7 @@ def verify_and_close_inspection(
             action_minutes = ?,
             approver_name = ?,
             reject_reason = NULL,
+            audit_flag = ?,
             verified_at = ?
         WHERE id = ?
         """,
@@ -439,6 +517,7 @@ def verify_and_close_inspection(
             json.dumps(cleaned_evidences, ensure_ascii=False),
             actual_minutes,
             approver_name or "현장 관리자",
+            audit_flag,
             now_str,
             inspection_id,
         ),
@@ -453,6 +532,7 @@ def verify_and_close_inspection(
         "risk_score": row["risk_score"],
         "elapsed_minutes": actual_minutes,
         "approver_name": approver_name or "현장 관리자",
+        "audit_flag": audit_flag,
         "verified_at": now_str,
         "message": "SOP 필수 증빙, 물리적 소요 시간, 관리자 2단계 승인이 모두 확인되어 점검 건이 최종 종결되었습니다.",
     }
