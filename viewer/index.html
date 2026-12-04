@@ -15,6 +15,36 @@
     }
     #canvas-container { width: 100vw; height: 100vh; display: block; }
 
+    /* 3D 공간 오버레이 라벨 컨테이너 */
+    #labels-layer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden;
+    }
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(239, 68, 68, 0.75);
+      color: #fecaca;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.2s;
+    }
+    .label-3d::after {
+      content: ''; position: absolute; left: 50%; bottom: -5px;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0 5px; border-style: solid;
+      border-color: rgba(239, 68, 68, 0.75) transparent transparent transparent;
+    }
+    .label-3d.safe {
+      border-color: rgba(34, 197, 94, 0.75); color: #bbf7d0;
+    }
+    .label-3d.safe::after {
+      border-color: rgba(34, 197, 94, 0.75) transparent transparent transparent;
+    }
+
     /* 상단 좌측 HUD: 설비 정보 + 위험도 배지 */
     .hud-top-left {
       position: fixed; top: 18px; left: 18px; z-index: 10;
@@ -53,7 +83,7 @@
     }
     .score-label { font-size: 12px; color: #cbd5e1; }
     .score-badge {
-      font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 8px;
       background: #dc2626; color: #fff;
     }
     .score-badge.warn { background: #ea580c; }
@@ -72,10 +102,11 @@
     .hud-top-right {
       position: fixed; top: 18px; right: 18px; z-index: 10;
       display: flex; gap: 6px; flex-wrap: wrap;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 12px; padding: 6px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     }
     .scene-btn {
       border: none; background: transparent; color: #cbd5e1;
@@ -84,6 +115,49 @@
     }
     .scene-btn:hover { background: rgba(148, 163, 184, 0.15); color: #fff; }
     .scene-btn.active { background: #2563eb; color: #fff; }
+
+    /* 우측 실시간 관제 & 카메라 포커스 패널 */
+    .hud-right-panel {
+      position: fixed; top: 76px; right: 18px; z-index: 10;
+      width: 280px;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 14px; padding: 14px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+      color: #94a3b8; text-transform: uppercase;
+      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .live-pill {
+      font-size: 10px; color: #38bdf8; background: rgba(56, 189, 248, 0.15);
+      padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .sensor-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+    .sensor-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; padding: 7px 10px; border-radius: 8px;
+      background: rgba(30, 41, 59, 0.65);
+    }
+    .sensor-name { color: #cbd5e1; }
+    .sensor-val { font-weight: 800; font-size: 11.5px; }
+    .sensor-val.danger { color: #f87171; }
+    .sensor-val.safe { color: #4ade80; }
+
+    .focus-list { display: flex; flex-direction: column; gap: 6px; }
+    .focus-btn {
+      width: 100%; text-align: left; cursor: pointer;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(30, 41, 59, 0.55); color: #e2e8f0;
+      font-size: 12px; font-weight: 600; padding: 8px 10px;
+      border-radius: 8px; transition: 0.15s;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .focus-btn:hover {
+      background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.6); color: #fff;
+    }
 
     /* 하단 중앙: 개선 전/후 토글 컨트롤 */
     .hud-bottom {
@@ -112,10 +186,14 @@
       position: fixed; bottom: 8px; right: 16px; z-index: 9;
       font-size: 11px; color: #64748b;
     }
+    @media (max-width: 900px) {
+      .hud-right-panel { display: none; }
+    }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
 
   <!-- 좌상단 동적 HUD -->
   <div class="hud-top-left">
@@ -141,6 +219,20 @@
     <button class="scene-btn" data-scene="forklift_pedestrian">🚜 지게차 통로</button>
   </div>
 
+  <!-- 우측 실시간 관제 & 카메라 포커스 패널 -->
+  <div class="hud-right-panel">
+    <div class="panel-title">
+      <span>실시간 설비 관제 상태</span>
+      <span class="live-pill">LIVE TWIN</span>
+    </div>
+    <div id="sensor-list" class="sensor-list"></div>
+
+    <div class="panel-title" style="margin-top: 4px;">
+      <span>주요 점검 지점 포커스</span>
+    </div>
+    <div id="focus-list" class="focus-list"></div>
+  </div>
+
   <!-- 하단 개선 전/후 토글 -->
   <div class="hud-bottom">
     <button id="btn-before" class="mode-btn active-before">⚠️ 개선 전 (위험 상태)</button>
@@ -152,7 +244,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script>
-    // 1. URL 파라미터 파싱 (에이전트가 동적으로 넘기는 값)
+    // 1. URL 파라미터 파싱
     const params = new URLSearchParams(window.location.search);
     const SCENARIO_META = {
       robot_interlock: {
@@ -160,21 +252,71 @@
         subtitle: '워크 끼임 시 인터록 우회 진입 · 로봇 협착 시나리오',
         defaultScore: 20,
         beforeAction: '⚠️ 인터록 우회 키로 안전문 개방 진입 중 · 자동 일시정지 상태에서 로봇 재기동 위험',
-        afterAction: '✅ 설비 정지 + 개인 LOTO 체결 + 우회 키 회수 완료 · 안전문 인터록 정상 작동'
+        afterAction: '✅ 설비 정지 + 개인 LOTO 체결 + 우회 키 회수 완료 · 안전문 인터록 정상 작동',
+        sensors: {
+          before: [
+            { name: '안전문 인터록', val: '우회(BYPASS)', danger: true },
+            { name: '제어반 LOTO 잠금', val: '미체결', danger: true },
+            { name: '로봇 운전 상태', val: '자동 대기(위험)', danger: true }
+          ],
+          after: [
+            { name: '안전문 인터록', val: '정상 잠금', danger: false },
+            { name: '제어반 LOTO 잠금', val: '체결 완료', danger: false },
+            { name: '로봇 운전 상태', val: '완전 정지(HOME)', danger: false }
+          ]
+        },
+        focusPoints: [
+          { label: '🔍 전체 셀 조감도', pos: [8.5, 6.8, 9.5], target: [0, 1.0, 0] },
+          { label: '🚪 인터록 안전문 확인', pos: [4.8, 3.2, 5.8], target: [1.6, 1.2, 2.6] },
+          { label: '🔒 제어반 LOTO / 경광등', pos: [-6.5, 3.2, 5.5], target: [-3.6, 1.4, 2.2] },
+          { label: '🤖 로봇 암 · 작업자 반경', pos: [3.2, 3.8, 4.2], target: [0.3, 1.1, 0.5] }
+        ]
       },
       press_pinch: {
         defaultLocation: '2호기 유압 프레스',
         subtitle: '방호장치 미작동·잔압 미제거 금형 작업 끼임 시나리오',
         defaultScore: 16,
         beforeAction: '⚠️ 방호장치 미작동 · 안전블록/잔압 배기 없이 금형 위험구간 손 진입',
-        afterAction: '✅ 광전자식 방호장치 복구 + 안전블록 2개소 체결 + 잔압 0 bar 확인 완료'
+        afterAction: '✅ 광전자식 방호장치 복구 + 안전블록 2개소 체결 + 잔압 0 bar 확인 완료',
+        sensors: {
+          before: [
+            { name: '광전자식 방호장치', val: 'OFF (해제됨)', danger: true },
+            { name: '금형 안전블록', val: '미설치', danger: true },
+            { name: '유압 잔압 게이지', val: '145 bar (위험)', danger: true }
+          ],
+          after: [
+            { name: '광전자식 방호장치', val: 'ON (정상 감시)', danger: false },
+            { name: '금형 안전블록', val: '2개소 체결', danger: false },
+            { name: '유압 잔압 게이지', val: '0 bar (배기 완료)', danger: false }
+          ]
+        },
+        focusPoints: [
+          { label: '🔍 프레스 전체 보기', pos: [7.5, 5.5, 8.0], target: [0, 1.8, 0] },
+          { label: '⚙️ 금형 끼임 위험구간', pos: [3.2, 2.6, 4.2], target: [0, 1.9, 0.4] }
+        ]
       },
       forklift_pedestrian: {
         defaultLocation: '출하장 지게차 주행 통로',
         subtitle: '보행자 동선 미분리 및 후진 사각지대 충돌 시나리오',
         defaultScore: 12,
         beforeAction: '⚠️ 보행자 통로 미분리 · 지게차 후진 시 사각지대 충돌 위험',
-        afterAction: '✅ 녹색 보행자 전용 통로 + 안전 가드레일 + 후진 경고 블루스팟 설치 완료'
+        afterAction: '✅ 녹색 보행자 전용 통로 + 안전 가드레일 + 후진 경고 블루스팟 설치 완료',
+        sensors: {
+          before: [
+            { name: '보행자 안전 펜스', val: '미설치 (혼재)', danger: true },
+            { name: '후진 블루스팟', val: '미작동', danger: true },
+            { name: '충돌 위험 경보', val: '사각지대 근접', danger: true }
+          ],
+          after: [
+            { name: '보행자 안전 펜스', val: '분리 완료', danger: false },
+            { name: '후진 블루스팟', val: '정상 투사', danger: false },
+            { name: '충돌 위험 경보', val: '안전 거리 확보', danger: false }
+          ]
+        },
+        focusPoints: [
+          { label: '🔍 출하장 통로 전체', pos: [8.5, 7.2, 10.0], target: [0, 0.8, 1.0] },
+          { label: '🚶 보행자 전용 통로', pos: [-5.5, 3.6, 6.8], target: [-1.5, 0.9, 2.5] }
+        ]
       }
     };
 
@@ -186,9 +328,10 @@
 
     // 2. Three.js 기본 씬 구성
     const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1120);
-    scene.fog = new THREE.Fog(0x0b1120, 18, 42);
+    scene.fog = new THREE.Fog(0x0b1120, 20, 48);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(8.5, 6.8, 9.5);
@@ -203,39 +346,111 @@
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
-    controls.minDistance = 4;
-    controls.maxDistance = 24;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 26;
+
+    // 부드러운 카메라 이동(포커스) 상태
+    let camLerp = null;
+    function focusCamera(posArr, targetArr) {
+      camLerp = {
+        pos: new THREE.Vector3(...posArr),
+        target: new THREE.Vector3(...targetArr),
+        alpha: 0
+      };
+    }
 
     // 조명
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.55));
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.58));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
     dirLight.position.set(8, 14, 8);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
     scene.add(dirLight);
 
-    const fillLight = new THREE.PointLight(0x38bdf8, 0.4, 20);
-    fillLight.position.set(-6, 5, -5);
+    const fillLight = new THREE.PointLight(0x38bdf8, 0.45, 24);
+    fillLight.position.set(-7, 6, -6);
     scene.add(fillLight);
 
     // 공장 에폭시 바닥 + 그리드
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(32, 32),
+      new THREE.PlaneGeometry(44, 44),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.15 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(32, 32, 0x334155, 0x1e293b);
+    const grid = new THREE.GridHelper(44, 44, 0x334155, 0x1e293b);
     grid.position.y = 0.01;
     scene.add(grid);
 
-    // 동적 씬 컨테이너
+    // 주변 공장 환경 실루엣 (기둥, 인접 설비, 외곽 보행 통로)
+    function buildFactoryContext() {
+      const envGroup = new THREE.Group();
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.6 });
+      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xeab308 });
+      const ghostMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a, metalness: 0.3, roughness: 0.7, transparent: true, opacity: 0.75
+      });
+
+      // 공장 H빔 기둥 4개
+      [[-11, -9], [11, -9], [-11, 9], [11, 9]].forEach(([x, z]) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.65, 7.5, 0.65), pillarMat);
+        p.position.set(x, 3.75, z);
+        envGroup.add(p);
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.45, 0.68), stripeMat);
+        band.position.set(x, 1.1, z);
+        envGroup.add(band);
+      });
+
+      // 후면 인접 라인 설비 실루엣 (덩그러니 느낌 제거)
+      [[-8.5, -7.2, 4.2, 2.4, 2.6], [0, -8.5, 6.0, 2.8, 2.4], [8.5, -7.2, 4.5, 2.2, 2.6]].forEach(([x, z, w, h, d]) => {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ghostMat);
+        box.position.set(x, h / 2, z);
+        envGroup.add(box);
+      });
+
+      // 공장 외곽 안전 보행로 (초록색 + 노란 경계선)
+      const walkMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 });
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const frontWalk = new THREE.Mesh(new THREE.PlaneGeometry(26, 1.6), walkMat);
+      frontWalk.rotation.x = -Math.PI / 2;
+      frontWalk.position.set(0, 0.015, 6.2);
+      envGroup.add(frontWalk);
+
+      [-0.82, 0.82].forEach(dz => {
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.08), lineMat);
+        line.rotation.x = -Math.PI / 2;
+        line.position.set(0, 0.018, 6.2 + dz);
+        envGroup.add(line);
+      });
+
+      scene.add(envGroup);
+    }
+    buildFactoryContext();
+
+    // 동적 씬 컨테이너 & 3D 라벨 목록
     const stageGroup = new THREE.Group();
     scene.add(stageGroup);
+    let activeLabels = [];
 
-    // 재사용 가능한 작업자 생성 함수
+    function addLabel3D(text, x, y, z, isSafe = false) {
+      const el = document.createElement('div');
+      el.className = isSafe ? 'label-3d safe' : 'label-3d';
+      el.textContent = text;
+      labelsLayer.appendChild(el);
+      activeLabels.push({ el, pos: new THREE.Vector3(x, y, z) });
+    }
+
+    function clearStage() {
+      while (stageGroup.children.length > 0) {
+        stageGroup.remove(stageGroup.children[0]);
+      }
+      labelsLayer.innerHTML = '';
+      activeLabels = [];
+      animUpdate = null;
+    }
+
     function createWorker(helmetColor = 0xfacc15) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(
@@ -270,35 +485,19 @@
       return g;
     }
 
-    // 씬별 애니메이션 핸들
     let animUpdate = null;
 
-    function clearStage() {
-      while (stageGroup.children.length > 0) {
-        stageGroup.remove(stageGroup.children[0]);
-      }
-      animUpdate = null;
-    }
-
-    // =========================================================
-    // 씬 1: 자동화 로봇 셀 인터록 우회 vs 안전 정지(LOTO)
-    // =========================================================
+    // 씬 1: 자동화 로봇 셀
     function buildRobotScene(isAfter) {
-      // 위험 구역 바닥 마킹
       const zoneMat = new THREE.MeshBasicMaterial({
-        color: isAfter ? 0x16a34a : 0xdc2626,
-        transparent: true, opacity: 0.22
+        color: isAfter ? 0x16a34a : 0xdc2626, transparent: true, opacity: 0.22
       });
       const zone = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.2), zoneMat);
-      zone.rotation.x = -Math.PI / 2;
-      zone.position.y = 0.02;
+      zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02;
       stageGroup.add(zone);
 
-      // 안전 펜스 (3면 고정 + 앞면 인터록 도어)
       const fenceMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.4 });
-      const meshMat = new THREE.MeshStandardMaterial({
-        color: 0x334155, transparent: true, opacity: 0.45, wireframe: false
-      });
+      const meshMat = new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.45 });
 
       function addFenceSegment(x, z, w, rotY = 0) {
         const seg = new THREE.Group();
@@ -310,125 +509,91 @@
           const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), fenceMat);
           post.position.set(px, 1.05, 0); post.castShadow = true; seg.add(post);
         });
-        seg.position.set(x, 0, z);
-        seg.rotation.y = rotY;
+        seg.position.set(x, 0, z); seg.rotation.y = rotY;
         stageGroup.add(seg);
       }
 
-      addFenceSegment(0, -2.6, 5.6, 0);            // 뒤
-      addFenceSegment(-2.8, 0, 5.2, Math.PI / 2);  // 좌
-      addFenceSegment(2.8, 0, 5.2, Math.PI / 2);   // 우
-      addFenceSegment(-1.6, 2.6, 2.4, 0);          // 앞 좌측
+      addFenceSegment(0, -2.6, 5.6, 0);
+      addFenceSegment(-2.8, 0, 5.2, Math.PI / 2);
+      addFenceSegment(2.8, 0, 5.2, Math.PI / 2);
+      addFenceSegment(-1.6, 2.6, 2.4, 0);
 
-      // 인터록 도어 (개선 전: 활짝 열림 / 개선 후: 닫힘 + 녹색 잠금)
       const doorPivot = new THREE.Group();
       doorPivot.position.set(2.8, 0, 2.6);
       const doorPanel = new THREE.Mesh(
         new THREE.BoxGeometry(2.2, 1.9, 0.08),
         new THREE.MeshStandardMaterial({ color: isAfter ? 0x22c55e : 0xef4444, transparent: true, opacity: 0.45 })
       );
-      doorPanel.position.set(-1.1, 1.05, 0);
-      doorPivot.add(doorPanel);
+      doorPanel.position.set(-1.1, 1.05, 0); doorPivot.add(doorPanel);
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.12), fenceMat);
-      doorFrame.position.set(-1.1, 2.02, 0);
-      doorPivot.add(doorFrame);
+      doorFrame.position.set(-1.1, 2.02, 0); doorPivot.add(doorFrame);
       doorPivot.rotation.y = isAfter ? 0 : -Math.PI * 0.45;
       stageGroup.add(doorPivot);
 
-      // 컨베이어 피더 + 끼임 가공물(Jam)
       const conveyor = new THREE.Mesh(
         new THREE.BoxGeometry(1.1, 0.85, 3.2),
         new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 })
       );
-      conveyor.position.set(1.5, 0.425, -0.3);
-      conveyor.castShadow = true;
-      stageGroup.add(conveyor);
+      conveyor.position.set(1.5, 0.425, -0.3); conveyor.castShadow = true; stageGroup.add(conveyor);
 
       const workpiece = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 0.28, 0.42),
         new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 })
       );
-      workpiece.position.set(1.5, 1.0, 0.5);
-      workpiece.rotation.y = isAfter ? 0 : 0.45; // 끼임 비틀림 표현
+      workpiece.position.set(1.5, 1.0, 0.5); workpiece.rotation.y = isAfter ? 0 : 0.45;
       stageGroup.add(workpiece);
 
-      // 6축 산업용 로봇 암
       const robotBase = new THREE.Mesh(
         new THREE.CylinderGeometry(0.55, 0.68, 0.55, 20),
         new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 })
       );
-      robotBase.position.set(-0.4, 0.275, -0.3);
-      robotBase.castShadow = true;
-      stageGroup.add(robotBase);
+      robotBase.position.set(-0.4, 0.275, -0.3); robotBase.castShadow = true; stageGroup.add(robotBase);
 
       const robotTurret = new THREE.Group();
-      robotTurret.position.set(-0.4, 0.55, -0.3);
-      stageGroup.add(robotTurret);
+      robotTurret.position.set(-0.4, 0.55, -0.3); stageGroup.add(robotTurret);
 
       const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.45, roughness: 0.3 });
       const jointMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
 
       const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), orangeMat);
-      shoulder.position.y = 0.28; shoulder.castShadow = true;
-      robotTurret.add(shoulder);
+      shoulder.position.y = 0.28; shoulder.castShadow = true; robotTurret.add(shoulder);
 
-      const lowerArmPivot = new THREE.Group();
-      lowerArmPivot.position.y = 0.45;
-      robotTurret.add(lowerArmPivot);
-
+      const lowerArmPivot = new THREE.Group(); lowerArmPivot.position.y = 0.45; robotTurret.add(lowerArmPivot);
       const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.55, 0.28), orangeMat);
-      lowerArm.position.y = 0.75; lowerArm.castShadow = true;
-      lowerArmPivot.add(lowerArm);
+      lowerArm.position.y = 0.75; lowerArm.castShadow = true; lowerArmPivot.add(lowerArm);
 
       const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 16), jointMat);
-      elbow.rotation.z = Math.PI / 2; elbow.position.y = 1.5;
-      lowerArmPivot.add(elbow);
+      elbow.rotation.z = Math.PI / 2; elbow.position.y = 1.5; lowerArmPivot.add(elbow);
 
-      const upperArmPivot = new THREE.Group();
-      upperArmPivot.position.y = 1.5;
-      lowerArmPivot.add(upperArmPivot);
-
+      const upperArmPivot = new THREE.Group(); upperArmPivot.position.y = 1.5; lowerArmPivot.add(upperArmPivot);
       const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.35), orangeMat);
-      upperArm.position.z = 0.65; upperArm.castShadow = true;
-      upperArmPivot.add(upperArm);
+      upperArm.position.z = 0.65; upperArm.castShadow = true; upperArmPivot.add(upperArm);
 
       const gripper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.26), jointMat);
-      gripper.position.z = 1.38;
-      upperArmPivot.add(gripper);
+      gripper.position.z = 1.38; upperArmPivot.add(gripper);
 
-      // 제어반(HMI + LOTO 자물쇠 + 3단 경광등)
       const cabinet = new THREE.Mesh(
         new THREE.BoxGeometry(0.9, 1.85, 0.6),
         new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.5 })
       );
-      cabinet.position.set(-3.6, 0.925, 2.2);
-      cabinet.castShadow = true;
-      stageGroup.add(cabinet);
+      cabinet.position.set(-3.6, 0.925, 2.2); cabinet.castShadow = true; stageGroup.add(cabinet);
 
       const hmi = new THREE.Mesh(
         new THREE.PlaneGeometry(0.55, 0.38),
         new THREE.MeshBasicMaterial({ color: isAfter ? 0x10b981 : 0xef4444 })
       );
-      hmi.position.set(-3.6, 1.35, 2.51);
-      stageGroup.add(hmi);
+      hmi.position.set(-3.6, 1.35, 2.51); stageGroup.add(hmi);
 
-      // LOTO 자물쇠 (개선 후에만 표시)
       if (isAfter) {
         const loto = new THREE.Mesh(
           new THREE.BoxGeometry(0.18, 0.22, 0.1),
           new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x854d0e })
         );
-        loto.position.set(-3.35, 1.0, 2.53);
-        stageGroup.add(loto);
+        loto.position.set(-3.35, 1.0, 2.53); stageGroup.add(loto);
       }
 
-      // 경광등
-      const beaconPole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8),
-        jointMat
-      );
-      beaconPole.position.set(-3.6, 2.1, 2.2);
-      stageGroup.add(beaconPole);
+      const beaconPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), jointMat);
+      beaconPole.position.set(-3.6, 2.1, 2.2); stageGroup.add(beaconPole);
 
       const beaconMat = new THREE.MeshStandardMaterial({
         color: isAfter ? 0x22c55e : 0xef4444,
@@ -436,21 +601,16 @@
         emissiveIntensity: 1.5
       });
       const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16), beaconMat);
-      beacon.position.set(-3.6, 2.42, 2.2);
-      stageGroup.add(beacon);
+      beacon.position.set(-3.6, 2.42, 2.2); stageGroup.add(beacon);
 
-      // 작업자 배치 (개선 전: 셀 내부 진입 / 개선 후: 펜스 밖 안전구역 대기)
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
       if (isAfter) {
-        worker.position.set(-2.3, 0, 3.6);
-        worker.rotation.y = Math.PI * 0.85;
+        worker.position.set(-2.3, 0, 3.6); worker.rotation.y = Math.PI * 0.85;
       } else {
-        worker.position.set(0.85, 0, 1.45);
-        worker.rotation.y = -Math.PI * 0.7;
+        worker.position.set(0.85, 0, 1.45); worker.rotation.y = -Math.PI * 0.7;
       }
       stageGroup.add(worker);
 
-      // 위험 링 (개선 전만 펄스)
       let dangerRing = null;
       if (!isAfter) {
         dangerRing = new THREE.Mesh(
@@ -460,17 +620,23 @@
         dangerRing.rotation.x = -Math.PI / 2;
         dangerRing.position.set(0.85, 0.04, 1.45);
         stageGroup.add(dangerRing);
+
+        addLabel3D('⚠️ 인터록 우회 개방', 2.4, 2.35, 3.4, false);
+        addLabel3D('🔴 로봇 협착 위험 반경', 0.85, 2.1, 1.45, false);
+        addLabel3D('🔓 LOTO 미체결', -3.6, 2.85, 2.2, false);
+      } else {
+        addLabel3D('✅ 안전문 인터록 정상', 1.7, 2.35, 2.6, true);
+        addLabel3D('🔒 개인 LOTO 체결 완료', -3.6, 2.85, 2.2, true);
+        addLabel3D('👷 안전구역 대기', -2.3, 2.1, 3.6, true);
       }
 
       animUpdate = (t) => {
         if (isAfter) {
-          // 안전 정지 홈 포지션
           robotTurret.rotation.y = 0;
           lowerArmPivot.rotation.x = -0.25;
           upperArmPivot.rotation.x = 0.4;
           beaconMat.emissiveIntensity = 1.0;
         } else {
-          // 일시정지 해제/오작동 재기동 위험 움직임
           robotTurret.rotation.y = Math.sin(t * 2.2) * 0.85 + 0.5;
           lowerArmPivot.rotation.x = Math.sin(t * 2.2) * 0.25 + 0.15;
           upperArmPivot.rotation.x = Math.cos(t * 2.2) * 0.2;
@@ -483,9 +649,7 @@
       };
     }
 
-    // =========================================================
-    // 씬 2: 유압 프레스 끼임 vs 광전자식 방호 + 안전블록
-    // =========================================================
+    // 씬 2: 유압 프레스
     function buildPressScene(isAfter) {
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.2), frameMat);
@@ -504,71 +668,66 @@
       );
       slide.position.y = 2.6; slide.castShadow = true; stageGroup.add(slide);
 
-      // 안전블록 + 광전자식 커튼 (개선 후)
       if (isAfter) {
         [-0.75, 0.75].forEach(x => {
           const block = new THREE.Mesh(
             new THREE.BoxGeometry(0.24, 1.25, 0.24),
             new THREE.MeshStandardMaterial({ color: 0xeab308 })
           );
-          block.position.set(x, 1.72, 0.3);
-          stageGroup.add(block);
+          block.position.set(x, 1.72, 0.3); stageGroup.add(block);
         });
         const curtain = new THREE.Mesh(
           new THREE.PlaneGeometry(2.1, 1.6),
           new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
         );
-        curtain.position.set(0, 1.9, 1.05);
-        stageGroup.add(curtain);
+        curtain.position.set(0, 1.9, 1.05); stageGroup.add(curtain);
+        addLabel3D('✅ 안전블록 2개소 체결', 0, 2.9, 0.4, true);
+        addLabel3D('✅ 광전자식 방호 정상', 0, 1.9, 1.3, true);
+      } else {
+        addLabel3D('⚠️ 방호장치 미작동 · 끼임 위험', 0, 2.9, 0.6, false);
       }
 
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
       worker.position.set(0, 0, isAfter ? 2.4 : 1.55);
-      worker.rotation.y = Math.PI;
-      stageGroup.add(worker);
+      worker.rotation.y = Math.PI; stageGroup.add(worker);
 
       animUpdate = (t) => {
         slide.position.y = isAfter ? 2.65 : 1.95 + Math.sin(t * 3.5) * 0.55;
       };
     }
 
-    // =========================================================
-    // 씬 3: 출하장 지게차 vs 보행자 통로 분리
-    // =========================================================
+    // 씬 3: 출하장 지게차
     function buildForkliftScene(isAfter) {
-      // 주행 통로
       const road = new THREE.Mesh(
         new THREE.PlaneGeometry(14, 4.4),
         new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
       );
-      road.rotation.x = -Math.PI / 2; road.position.y = 0.02;
-      stageGroup.add(road);
+      road.rotation.x = -Math.PI / 2; road.position.y = 0.02; stageGroup.add(road);
 
       if (isAfter) {
         const walk = new THREE.Mesh(
           new THREE.PlaneGeometry(14, 1.8),
           new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 })
         );
-        walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.03, 3.2);
-        stageGroup.add(walk);
+        walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.03, 3.2); stageGroup.add(walk);
 
         for (let x = -6; x <= 6; x += 2) {
           const post = new THREE.Mesh(
             new THREE.CylinderGeometry(0.06, 0.06, 1.05, 10),
             new THREE.MeshStandardMaterial({ color: 0xfacc15 })
           );
-          post.position.set(x, 0.525, 2.25);
-          stageGroup.add(post);
+          post.position.set(x, 0.525, 2.25); stageGroup.add(post);
         }
         const rail = new THREE.Mesh(
           new THREE.BoxGeometry(12.2, 0.08, 0.08),
           new THREE.MeshStandardMaterial({ color: 0xfacc15 })
         );
-        rail.position.set(0, 0.95, 2.25);
-        stageGroup.add(rail);
+        rail.position.set(0, 0.95, 2.25); stageGroup.add(rail);
+        addLabel3D('✅ 보행자 전용 통로 분리', -2.2, 2.1, 3.2, true);
+      } else {
+        addLabel3D('⚠️ 보행자·지게차 동선 혼재', -2.2, 2.1, 0.4, false);
       }
 
-      // 지게차
       const fl = new THREE.Group();
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(2.1, 1.1, 1.3),
@@ -587,15 +746,13 @@
           new THREE.CircleGeometry(0.65, 24),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
         );
-        blueSpot.rotation.x = -Math.PI / 2;
-        blueSpot.position.set(-2.3, 0.05, 0);
+        blueSpot.rotation.x = -Math.PI / 2; blueSpot.position.set(-2.3, 0.05, 0);
         fl.add(blueSpot);
       }
       stageGroup.add(fl);
 
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
-      worker.position.set(-2.2, 0, isAfter ? 3.2 : 0.4);
-      stageGroup.add(worker);
+      worker.position.set(-2.2, 0, isAfter ? 3.2 : 0.4); stageGroup.add(worker);
 
       animUpdate = (t) => {
         fl.position.x = Math.sin(t * 1.4) * 3.2 + 1.2;
@@ -612,7 +769,6 @@
       else if (currentSceneKey === 'press_pinch') buildPressScene(isAfter);
       else buildForkliftScene(isAfter);
 
-      // HUD 텍스트 업데이트
       const displayLocation = (customLocation && currentSceneKey === (params.get('scenario') || currentSceneKey))
         ? customLocation : meta.defaultLocation;
       const displayScore = (customScore !== null && !Number.isNaN(customScore) && currentSceneKey === (params.get('scenario') || currentSceneKey))
@@ -651,7 +807,27 @@
           ? `⚠️ ${customAction}` : meta.beforeAction;
       }
 
-      // 버튼 상태 동기화
+      // 우측 실시간 관제 센서 목록 갱신
+      const sensorList = document.getElementById('sensor-list');
+      const sensors = isAfter ? meta.sensors.after : meta.sensors.before;
+      sensorList.innerHTML = sensors.map(s => `
+        <div class="sensor-row">
+          <span class="sensor-name">${s.name}</span>
+          <span class="sensor-val ${s.danger ? 'danger' : 'safe'}">${s.val}</span>
+        </div>
+      `).join('');
+
+      // 우측 카메라 포커스 버튼 갱신
+      const focusList = document.getElementById('focus-list');
+      focusList.innerHTML = '';
+      meta.focusPoints.forEach(fp => {
+        const btn = document.createElement('button');
+        btn.className = 'focus-btn';
+        btn.innerHTML = `<span>${fp.label}</span><span>→</span>`;
+        btn.addEventListener('click', () => focusCamera(fp.pos, fp.target));
+        focusList.appendChild(btn);
+      });
+
       document.getElementById('btn-before').className = isAfter ? 'mode-btn' : 'mode-btn active-before';
       document.getElementById('btn-after').className = isAfter ? 'mode-btn active-after' : 'mode-btn';
       document.querySelectorAll('.scene-btn').forEach(btn => {
@@ -659,13 +835,14 @@
       });
     }
 
-    // 이벤트 바인딩
     document.getElementById('btn-before').addEventListener('click', () => { currentMode = 'before'; renderCurrent(); });
     document.getElementById('btn-after').addEventListener('click', () => { currentMode = 'after'; renderCurrent(); });
     document.querySelectorAll('.scene-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         currentSceneKey = btn.dataset.scene;
         renderCurrent();
+        const firstFocus = SCENARIO_META[currentSceneKey].focusPoints[0];
+        if (firstFocus) focusCamera(firstFocus.pos, firstFocus.target);
       });
     });
 
@@ -675,12 +852,34 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // 애니메이션 루프
+    // 3D 라벨 2D 투영 업데이트
+    const tempVec = new THREE.Vector3();
+    function updateLabels() {
+      activeLabels.forEach(({ el, pos }) => {
+        tempVec.copy(pos).project(camera);
+        if (tempVec.z > 1) {
+          el.style.opacity = '0';
+        } else {
+          const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
+          const y = (-tempVec.y * 0.5 + 0.5) * window.innerHeight;
+          el.style.opacity = '1';
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+        }
+      });
+    }
+
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       if (animUpdate) animUpdate(clock.getElapsedTime());
+      if (camLerp) {
+        camera.position.lerp(camLerp.pos, 0.08);
+        controls.target.lerp(camLerp.target, 0.08);
+        if (camera.position.distanceTo(camLerp.pos) < 0.05) camLerp = null;
+      }
       controls.update();
+      updateLabels();
       renderer.render(scene, camera);
     }
 
