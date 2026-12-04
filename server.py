@@ -14,8 +14,12 @@ DEFAULT_KB_PATH = BASE_DIR / "kb.json"
 DEFAULT_SOP_PATH = BASE_DIR / "sop.json"
 DEFAULT_VIEWER_URL = "https://example.com/viewer"
 
-mcp = FastMCP("safety-assistant")
-
+mcp = FastMCP(
+    "safety-assistant",
+    host="0.0.0.0",
+    port=int(os.environ.get("PORT", "8000")),
+    stateless_http=True,
+)
 
 def _get_kb_path() -> Path:
     return Path(os.environ.get("KB_PATH", str(DEFAULT_KB_PATH)))
@@ -386,5 +390,6 @@ def list_pending_inspections(
 
 
 if __name__ == "__main__":
-    db.init_db()
-    mcp.run()
+    db.init_db()  # 서버 재시작 시 SQLite DB 및 시드 데이터 자동 복구 보장
+    transport = os.environ.get("MCP_TRANSPORT", "streamable-http")
+    mcp.run(transport=transport)
