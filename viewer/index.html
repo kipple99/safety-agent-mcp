@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>제조 안전 미니 디지털 트윈 3D 뷰어</title>
+  <title>AI 안전관리자 · 3D 위험 상황 체험</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -22,11 +22,11 @@
     .label-3d {
       position: absolute;
       transform: translate(-50%, -100%);
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: 8px;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(239, 68, 68, 0.75);
+      font-size: 12px; font-weight: 700; white-space: nowrap;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(239, 68, 68, 0.8);
       color: #fecaca;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
       backdrop-filter: blur(6px);
@@ -36,29 +36,33 @@
       content: ''; position: absolute; left: 50%; bottom: -5px;
       transform: translateX(-50%);
       border-width: 5px 5px 0 5px; border-style: solid;
-      border-color: rgba(239, 68, 68, 0.75) transparent transparent transparent;
+      border-color: rgba(239, 68, 68, 0.8) transparent transparent transparent;
     }
     .label-3d.safe {
-      border-color: rgba(34, 197, 94, 0.75); color: #bbf7d0;
+      border-color: rgba(34, 197, 94, 0.8); color: #bbf7d0;
     }
     .label-3d.safe::after {
-      border-color: rgba(34, 197, 94, 0.75) transparent transparent transparent;
+      border-color: rgba(34, 197, 94, 0.8) transparent transparent transparent;
     }
 
-    /* 상단 좌측 HUD: 설비 정보 + 위험도 배지 */
+    /* 상단 좌측 HUD: 쉬운 상황 설명 + 위험도 배지 */
     .hud-top-left {
       position: fixed; top: 18px; left: 18px; z-index: 10;
-      width: 340px; max-width: calc(100vw - 36px);
-      background: rgba(15, 23, 42, 0.88);
+      width: 350px; max-width: calc(100vw - 36px);
+      background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 14px; padding: 16px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.45);
     }
+    .hud-guide {
+      font-size: 11px; color: #94a3b8; margin-bottom: 10px; line-height: 1.4;
+      padding-bottom: 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    }
     .hud-tag {
       display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
-      padding: 4px 9px; border-radius: 999px; margin-bottom: 10px;
+      font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
       background: rgba(239, 68, 68, 0.2); color: #fca5a5;
       border: 1px solid rgba(239, 68, 68, 0.5);
     }
@@ -74,7 +78,7 @@
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 
     .hud-location { font-size: 18px; font-weight: 800; margin-bottom: 6px; color: #ffffff; }
-    .hud-scenario { font-size: 12px; color: #94a3b8; margin-bottom: 12px; }
+    .hud-scenario { font-size: 13px; color: #cbd5e1; margin-bottom: 12px; line-height: 1.45; }
 
     .score-row {
       display: flex; align-items: center; justify-content: space-between;
@@ -94,7 +98,7 @@
       font-size: 12.5px; line-height: 1.5; color: #e2e8f0;
       background: rgba(30, 41, 59, 0.55);
       border-left: 3px solid #ef4444;
-      padding: 8px 10px; border-radius: 6px;
+      padding: 9px 11px; border-radius: 6px;
     }
     .action-box.safe { border-left-color: #22c55e; }
 
@@ -116,19 +120,19 @@
     .scene-btn:hover { background: rgba(148, 163, 184, 0.15); color: #fff; }
     .scene-btn.active { background: #2563eb; color: #fff; }
 
-    /* 우측 실시간 관제 & 카메라 포커스 패널 */
+    /* 우측 체크리스트 & 카메라 포커스 패널 */
     .hud-right-panel {
       position: fixed; top: 76px; right: 18px; z-index: 10;
-      width: 280px;
-      background: rgba(15, 23, 42, 0.86);
+      width: 285px;
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.24);
       border-radius: 14px; padding: 14px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.45);
     }
     .panel-title {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
-      color: #94a3b8; text-transform: uppercase;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.03em;
+      color: #cbd5e1;
       margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
     }
     .live-pill {
@@ -159,11 +163,11 @@
       background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.6); color: #fff;
     }
 
-    /* 하단 중앙: 개선 전/후 토글 컨트롤 */
+    /* 하단 중앙: 위험 vs 안전 비교 버튼 */
     .hud-bottom {
       position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
       z-index: 10; display: flex; align-items: center; gap: 10px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.28);
       border-radius: 999px; padding: 8px 10px;
@@ -195,51 +199,55 @@
   <div id="canvas-container"></div>
   <div id="labels-layer"></div>
 
-  <!-- 좌상단 동적 HUD -->
+  <!-- 좌상단 쉬운 안내 카드 -->
   <div class="hud-top-left">
+    <div class="hud-guide">
+      🤖 <b>AI 안전관리자 3D 시뮬레이션</b><br/>
+      말로만 듣기 어려운 공장 사고 위험을 눈으로 비교해 보세요.
+    </div>
     <div id="status-tag" class="hud-tag">
       <span class="dot"></span>
-      <span id="status-text">위험 감지 · 개선 전 (BEFORE)</span>
+      <span id="status-text">⛔ 지금 들어가면 위험합니다</span>
     </div>
     <div id="hud-location" class="hud-location">자동화 로봇 셀 1라인</div>
-    <div id="hud-scenario" class="hud-scenario">워크 끼임 시 인터록 우회 진입 협착 시나리오</div>
+    <div id="hud-scenario" class="hud-scenario">기계를 안 끄고 안전문만 열고 들어가면 로봇에 끼일 수 있습니다.</div>
     <div class="score-row">
-      <span class="score-label">KOSHA 5×4 위험성</span>
-      <span id="hud-score" class="score-badge">20 / 20 · 매우 높음</span>
+      <span class="score-label">위험도 점수</span>
+      <span id="hud-score" class="score-badge">20 / 20 · 매우 위험</span>
     </div>
     <div id="hud-action" class="action-box">
-      마스터키 우회 진입 즉시 중지 · 설비 완전 정지(LOTO) 후 보전팀 피더 정렬 점검
+      기계를 완전히 끄고 전원을 열쇠로 잠근 뒤에 들어가야 안전합니다.
     </div>
   </div>
 
-  <!-- 우상단 시나리오 선택 -->
+  <!-- 우상단 상황 선택 -->
   <div class="hud-top-right">
-    <button class="scene-btn" data-scene="robot_interlock">🤖 로봇 셀 인터록</button>
-    <button class="scene-btn" data-scene="press_pinch">⚙️ 유압 프레스</button>
-    <button class="scene-btn" data-scene="forklift_pedestrian">🚜 지게차 통로</button>
+    <button class="scene-btn" data-scene="robot_interlock">🤖 로봇 안전문</button>
+    <button class="scene-btn" data-scene="press_pinch">⚙️ 프레스 끼임</button>
+    <button class="scene-btn" data-scene="forklift_pedestrian">🚜 지게차 충돌</button>
   </div>
 
-  <!-- 우측 실시간 관제 & 카메라 포커스 패널 -->
+  <!-- 우측 상태 요약 & 화면 확대 버튼 -->
   <div class="hud-right-panel">
     <div class="panel-title">
-      <span>실시간 설비 관제 상태</span>
-      <span class="live-pill">LIVE TWIN</span>
+      <span id="panel-status-title">🚨 지금 위험한 이유</span>
+      <span class="live-pill">3D 체크</span>
     </div>
     <div id="sensor-list" class="sensor-list"></div>
 
     <div class="panel-title" style="margin-top: 4px;">
-      <span>주요 점검 지점 포커스</span>
+      <span>🔍 가까이서 보기</span>
     </div>
     <div id="focus-list" class="focus-list"></div>
   </div>
 
-  <!-- 하단 개선 전/후 토글 -->
+  <!-- 하단 위험/안전 비교 버튼 -->
   <div class="hud-bottom">
-    <button id="btn-before" class="mode-btn active-before">⚠️ 개선 전 (위험 상태)</button>
-    <button id="btn-after" class="mode-btn">✅ 개선 후 (안전 조치)</button>
+    <button id="btn-before" class="mode-btn active-before">⚠️ 위험한 상태 보기</button>
+    <button id="btn-after" class="mode-btn">✅ 안전하게 고친 후 보기</button>
   </div>
 
-  <div class="hint">마우스 드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동</div>
+  <div class="hint">마우스 드래그: 화면 돌리기 · 휠: 확대/축소</div>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -248,74 +256,74 @@
     const params = new URLSearchParams(window.location.search);
     const SCENARIO_META = {
       robot_interlock: {
-        defaultLocation: '자동화 로봇 셀 1라인',
-        subtitle: '워크 끼임 시 인터록 우회 진입 · 로봇 협착 시나리오',
+        defaultLocation: '자동화 로봇 구역 (1라인)',
+        subtitle: '부품이 걸렸을 때 기계를 안 끄고 안전문만 열고 들어가면, 로봇이 갑자기 움직여 끼일 수 있습니다.',
         defaultScore: 20,
-        beforeAction: '⚠️ 인터록 우회 키로 안전문 개방 진입 중 · 자동 일시정지 상태에서 로봇 재기동 위험',
-        afterAction: '✅ 설비 정지 + 개인 LOTO 체결 + 우회 키 회수 완료 · 안전문 인터록 정상 작동',
+        beforeAction: '⚠️ 안전문을 억지로 열고 들어간 상태입니다. 로봇이 언제든 다시 움직일 수 있어 매우 위험합니다.',
+        afterAction: '✅ 로봇을 완전히 끄고, 전원함에 개인 자물쇠를 잠근 뒤 안전하게 밖에서 대기 중입니다.',
         sensors: {
           before: [
-            { name: '안전문 인터록', val: '우회(BYPASS)', danger: true },
-            { name: '제어반 LOTO 잠금', val: '미체결', danger: true },
-            { name: '로봇 운전 상태', val: '자동 대기(위험)', danger: true }
+            { name: '안전문 잠금', val: '억지로 열림 (위험)', danger: true },
+            { name: '전원 자물쇠', val: '안 잠금', danger: true },
+            { name: '로봇 상태', val: '언제든 움직임', danger: true }
           ],
           after: [
-            { name: '안전문 인터록', val: '정상 잠금', danger: false },
-            { name: '제어반 LOTO 잠금', val: '체결 완료', danger: false },
-            { name: '로봇 운전 상태', val: '완전 정지(HOME)', danger: false }
+            { name: '안전문 잠금', val: '정상 닫힘', danger: false },
+            { name: '전원 자물쇠', val: '잠금 완료', danger: false },
+            { name: '로봇 상태', val: '완전 정지', danger: false }
           ]
         },
         focusPoints: [
-          { label: '🔍 전체 셀 조감도', pos: [8.5, 6.8, 9.5], target: [0, 1.0, 0] },
-          { label: '🚪 인터록 안전문 확인', pos: [4.8, 3.2, 5.8], target: [1.6, 1.2, 2.6] },
-          { label: '🔒 제어반 LOTO / 경광등', pos: [-6.5, 3.2, 5.5], target: [-3.6, 1.4, 2.2] },
-          { label: '🤖 로봇 암 · 작업자 반경', pos: [3.2, 3.8, 4.2], target: [0.3, 1.1, 0.5] }
+          { label: '전체 모습 보기', pos: [8.5, 6.8, 9.5], target: [0, 1.0, 0] },
+          { label: '열린 안전문 보기', pos: [4.8, 3.2, 5.8], target: [1.6, 1.2, 2.6] },
+          { label: '전원함 자물쇠 보기', pos: [-6.5, 3.2, 5.5], target: [-3.6, 1.4, 2.2] },
+          { label: '로봇과 사람 거리 보기', pos: [3.2, 3.8, 4.2], target: [0.3, 1.1, 0.5] }
         ]
       },
       press_pinch: {
-        defaultLocation: '2호기 유압 프레스',
-        subtitle: '방호장치 미작동·잔압 미제거 금형 작업 끼임 시나리오',
+        defaultLocation: '유압 프레스 기계 (2호기)',
+        subtitle: '감지 센서를 끄고 받침대도 없이 프레스 안에 손을 넣으면, 위쪽 기계가 내려와 끼일 수 있습니다.',
         defaultScore: 16,
-        beforeAction: '⚠️ 방호장치 미작동 · 안전블록/잔압 배기 없이 금형 위험구간 손 진입',
-        afterAction: '✅ 광전자식 방호장치 복구 + 안전블록 2개소 체결 + 잔압 0 bar 확인 완료',
+        beforeAction: '⚠️ 손 감지 센서가 꺼져 있고, 기계가 내려오지 않게 막아주는 받침대도 없는 상태입니다.',
+        afterAction: '✅ 손 감지 센서를 켜고, 기계가 못 내려오게 안전 받침대 2개를 단단히 끼웠습니다.',
         sensors: {
           before: [
-            { name: '광전자식 방호장치', val: 'OFF (해제됨)', danger: true },
-            { name: '금형 안전블록', val: '미설치', danger: true },
-            { name: '유압 잔압 게이지', val: '145 bar (위험)', danger: true }
+            { name: '손 감지 센서', val: '꺼짐 (위험)', danger: true },
+            { name: '안전 받침대', val: '없음', danger: true },
+            { name: '남은 유압 힘', val: '가득 참 (위험)', danger: true }
           ],
           after: [
-            { name: '광전자식 방호장치', val: 'ON (정상 감시)', danger: false },
-            { name: '금형 안전블록', val: '2개소 체결', danger: false },
-            { name: '유압 잔압 게이지', val: '0 bar (배기 완료)', danger: false }
+            { name: '손 감지 센서', val: '정상 작동', danger: false },
+            { name: '안전 받침대', val: '2개 설치 완료', danger: false },
+            { name: '남은 유압 힘', val: '완전 제거', danger: false }
           ]
         },
         focusPoints: [
-          { label: '🔍 프레스 전체 보기', pos: [7.5, 5.5, 8.0], target: [0, 1.8, 0] },
-          { label: '⚙️ 금형 끼임 위험구간', pos: [3.2, 2.6, 4.2], target: [0, 1.9, 0.4] }
+          { label: '프레스 전체 보기', pos: [7.5, 5.5, 8.0], target: [0, 1.8, 0] },
+          { label: '끼임 위험 구간 보기', pos: [3.2, 2.6, 4.2], target: [0, 1.9, 0.4] }
         ]
       },
       forklift_pedestrian: {
-        defaultLocation: '출하장 지게차 주행 통로',
-        subtitle: '보행자 동선 미분리 및 후진 사각지대 충돌 시나리오',
+        defaultLocation: '물류창고 지게차 통로',
+        subtitle: '사람이 걷는 길과 지게차가 다니는 길이 섞여 있으면, 지게차가 후진할 때 부딪힐 수 있습니다.',
         defaultScore: 12,
-        beforeAction: '⚠️ 보행자 통로 미분리 · 지게차 후진 시 사각지대 충돌 위험',
-        afterAction: '✅ 녹색 보행자 전용 통로 + 안전 가드레일 + 후진 경고 블루스팟 설치 완료',
+        beforeAction: '⚠️ 사람과 지게차가 같은 길로 다니고 있고, 후진 경고등도 없어서 충돌 위험이 큽니다.',
+        afterAction: '✅ 초록색 사람 전용 길과 울타리를 만들고, 지게차 뒤쪽에 파란 경고등을 켰습니다.',
         sensors: {
           before: [
-            { name: '보행자 안전 펜스', val: '미설치 (혼재)', danger: true },
-            { name: '후진 블루스팟', val: '미작동', danger: true },
-            { name: '충돌 위험 경보', val: '사각지대 근접', danger: true }
+            { name: '사람 안전 울타리', val: '없음 (길 섞임)', danger: true },
+            { name: '후진 파란 경고등', val: '꺼짐', danger: true },
+            { name: '충돌 위험', val: '사각지대 근접', danger: true }
           ],
           after: [
-            { name: '보행자 안전 펜스', val: '분리 완료', danger: false },
-            { name: '후진 블루스팟', val: '정상 투사', danger: false },
-            { name: '충돌 위험 경보', val: '안전 거리 확보', danger: false }
+            { name: '사람 안전 울타리', val: '분리 완료', danger: false },
+            { name: '후진 파란 경고등', val: '정상 점등', danger: false },
+            { name: '충돌 위험', val: '안전 거리 확보', danger: false }
           ]
         },
         focusPoints: [
-          { label: '🔍 출하장 통로 전체', pos: [8.5, 7.2, 10.0], target: [0, 0.8, 1.0] },
-          { label: '🚶 보행자 전용 통로', pos: [-5.5, 3.6, 6.8], target: [-1.5, 0.9, 2.5] }
+          { label: '창고 통로 전체 보기', pos: [8.5, 7.2, 10.0], target: [0, 0.8, 1.0] },
+          { label: '사람 전용 길 보기', pos: [-5.5, 3.6, 6.8], target: [-1.5, 0.9, 2.5] }
         ]
       }
     };
@@ -384,7 +392,7 @@
     grid.position.y = 0.01;
     scene.add(grid);
 
-    // 주변 공장 환경 실루엣 (기둥, 인접 설비, 외곽 보행 통로)
+    // 주변 공장 환경 실루엣
     function buildFactoryContext() {
       const envGroup = new THREE.Group();
       const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.6 });
@@ -393,7 +401,6 @@
         color: 0x0f172a, metalness: 0.3, roughness: 0.7, transparent: true, opacity: 0.75
       });
 
-      // 공장 H빔 기둥 4개
       [[-11, -9], [11, -9], [-11, 9], [11, 9]].forEach(([x, z]) => {
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.65, 7.5, 0.65), pillarMat);
         p.position.set(x, 3.75, z);
@@ -403,14 +410,12 @@
         envGroup.add(band);
       });
 
-      // 후면 인접 라인 설비 실루엣 (덩그러니 느낌 제거)
       [[-8.5, -7.2, 4.2, 2.4, 2.6], [0, -8.5, 6.0, 2.8, 2.4], [8.5, -7.2, 4.5, 2.2, 2.6]].forEach(([x, z, w, h, d]) => {
         const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ghostMat);
         box.position.set(x, h / 2, z);
         envGroup.add(box);
       });
 
-      // 공장 외곽 안전 보행로 (초록색 + 노란 경계선)
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 });
       const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const frontWalk = new THREE.Mesh(new THREE.PlaneGeometry(26, 1.6), walkMat);
@@ -621,13 +626,13 @@
         dangerRing.position.set(0.85, 0.04, 1.45);
         stageGroup.add(dangerRing);
 
-        addLabel3D('⚠️ 인터록 우회 개방', 2.4, 2.35, 3.4, false);
-        addLabel3D('🔴 로봇 협착 위험 반경', 0.85, 2.1, 1.45, false);
-        addLabel3D('🔓 LOTO 미체결', -3.6, 2.85, 2.2, false);
+        addLabel3D('⚠️ 안전문 억지로 열림', 2.4, 2.35, 3.4, false);
+        addLabel3D('🔴 로봇에 끼일 위험!', 0.85, 2.1, 1.45, false);
+        addLabel3D('🔓 전원 자물쇠 안 잠금', -3.6, 2.85, 2.2, false);
       } else {
-        addLabel3D('✅ 안전문 인터록 정상', 1.7, 2.35, 2.6, true);
-        addLabel3D('🔒 개인 LOTO 체결 완료', -3.6, 2.85, 2.2, true);
-        addLabel3D('👷 안전구역 대기', -2.3, 2.1, 3.6, true);
+        addLabel3D('✅ 안전문 정상 잠금', 1.7, 2.35, 2.6, true);
+        addLabel3D('🔒 전원 자물쇠 잠금 완료', -3.6, 2.85, 2.2, true);
+        addLabel3D('👷 안전 구역에서 대기', -2.3, 2.1, 3.6, true);
       }
 
       animUpdate = (t) => {
@@ -681,10 +686,10 @@
           new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
         );
         curtain.position.set(0, 1.9, 1.05); stageGroup.add(curtain);
-        addLabel3D('✅ 안전블록 2개소 체결', 0, 2.9, 0.4, true);
-        addLabel3D('✅ 광전자식 방호 정상', 0, 1.9, 1.3, true);
+        addLabel3D('✅ 안전 받침대 2개 설치', 0, 2.9, 0.4, true);
+        addLabel3D('✅ 손 감지 센서 작동 중', 0, 1.9, 1.3, true);
       } else {
-        addLabel3D('⚠️ 방호장치 미작동 · 끼임 위험', 0, 2.9, 0.6, false);
+        addLabel3D('⚠️ 센서 꺼짐 · 손 끼임 위험!', 0, 2.9, 0.6, false);
       }
 
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
@@ -723,9 +728,9 @@
           new THREE.MeshStandardMaterial({ color: 0xfacc15 })
         );
         rail.position.set(0, 0.95, 2.25); stageGroup.add(rail);
-        addLabel3D('✅ 보행자 전용 통로 분리', -2.2, 2.1, 3.2, true);
+        addLabel3D('✅ 사람 전용 안전 통로', -2.2, 2.1, 3.2, true);
       } else {
-        addLabel3D('⚠️ 보행자·지게차 동선 혼재', -2.2, 2.1, 0.4, false);
+        addLabel3D('⚠️ 사람·지게차 길 섞임!', -2.2, 2.1, 0.4, false);
       }
 
       const fl = new THREE.Group();
@@ -780,12 +785,12 @@
       const scoreEl = document.getElementById('hud-score');
       let grade = '낮음', cls = 'score-badge low';
       if (isAfter) {
-        scoreEl.textContent = '조치 완료 · 안전 상태';
+        scoreEl.textContent = '조치 완료 · 안전';
         scoreEl.className = 'score-badge low';
       } else {
-        if (displayScore >= 16) { grade = '매우 높음'; cls = 'score-badge'; }
-        else if (displayScore >= 12) { grade = '높음'; cls = 'score-badge warn'; }
-        else if (displayScore >= 6) { grade = '보통'; cls = 'score-badge mid'; }
+        if (displayScore >= 16) { grade = '매우 위험'; cls = 'score-badge'; }
+        else if (displayScore >= 12) { grade = '위험'; cls = 'score-badge warn'; }
+        else if (displayScore >= 6) { grade = '주의'; cls = 'score-badge mid'; }
         scoreEl.textContent = `${displayScore} / 20 · ${grade}`;
         scoreEl.className = cls;
       }
@@ -793,21 +798,23 @@
       const tagEl = document.getElementById('status-tag');
       const statusText = document.getElementById('status-text');
       const actionBox = document.getElementById('hud-action');
+      const panelTitle = document.getElementById('panel-status-title');
 
       if (isAfter) {
         tagEl.className = 'hud-tag safe';
-        statusText.textContent = '안전 조치 완료 · 개선 후 (AFTER)';
+        statusText.textContent = '✅ 안전 조치가 끝난 상태';
         actionBox.className = 'action-box safe';
         actionBox.textContent = meta.afterAction;
+        panelTitle.textContent = '✅ 안전해진 이유';
       } else {
         tagEl.className = 'hud-tag';
-        statusText.textContent = '위험 감지 · 개선 전 (BEFORE)';
+        statusText.textContent = '⛔ 지금 들어가면 위험합니다';
         actionBox.className = 'action-box';
         actionBox.textContent = (customAction && currentSceneKey === (params.get('scenario') || currentSceneKey))
           ? `⚠️ ${customAction}` : meta.beforeAction;
+        panelTitle.textContent = '🚨 지금 위험한 이유';
       }
 
-      // 우측 실시간 관제 센서 목록 갱신
       const sensorList = document.getElementById('sensor-list');
       const sensors = isAfter ? meta.sensors.after : meta.sensors.before;
       sensorList.innerHTML = sensors.map(s => `
@@ -817,7 +824,6 @@
         </div>
       `).join('');
 
-      // 우측 카메라 포커스 버튼 갱신
       const focusList = document.getElementById('focus-list');
       focusList.innerHTML = '';
       meta.focusPoints.forEach(fp => {
