@@ -1,6 +1,7 @@
 import json
 import os
 import urllib.parse
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ mcp = FastMCP(
     port=int(os.environ.get("PORT", "8000")),
     stateless_http=True,
 )
+
 
 def _get_kb_path() -> Path:
     return Path(os.environ.get("KB_PATH", str(DEFAULT_KB_PATH)))
@@ -343,6 +345,81 @@ def send_kakao_alert(recipient: str, message: str, risk_level: str) -> dict[str,
             "note": "모의 발송 모드입니다. 실제 카카오톡/카카오워크 전송은 빌더 연동 확인 후 활성화됩니다.",
         },
     }
+
+
+@mcp.tool()
+def find_nearby_emergency(
+    location_query: str,
+    category: str = "응급실",
+    limit: int = 3,
+) -> dict[str, Any]:
+    """
+    카카오맵 로컬 키워드 검색 API를 활용해 현장 인근 응급실·수지접합 병원·소방서 등을 조회합니다.
+    KAKAO_REST_API_KEY가 없거나 호출 실패 시에도 카카오맵 검색 링크와 응급 대응 가이드를 반환합니다.
+    """
+    safe_limit = max(1, min(int(limit), 5))
+    search_keyword = f"{location_query.strip()} {category.strip()}".strip()
+    kakao_map_search_url = (
+        "https://map.kakao.com/?q=" + urllib.parse.quote(search_keyword)
+    )
+    api_key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
+
+    if not api_key:
+        return {
+            "mode": "FALLBACK_NO_API_KEY",
+            "query": search_keyword,
+            "emergency_numbers": {"fire_rescue": "119", "medical_consult": "1339"},
+            "kakao_map_search_url": kakao_map_search_url,
+            "places": [],
+            "guidance": (
+                "KAKAO_REST_API_KEY가 미설정 상태입니다. 중대·응급 상황 시 즉시 119에 신고하고, "
+                "제공된 카카오맵 검색 링크로 인근 응급실·수지접합 병원을 확인하세요."
+            ),
+        }
+
+    endpoint = (
+        "https://dapi.kakao.com/v2/local/search/keyword.json?query="
+        + urllib.parse.quote(search_keyword)
+        + f"&size={safe_limit}"
+    )
+    req = urllib.request.Request(
+        endpoint,
+        headers={"Authorization": f"KakaoAK {api_key}"},
+        method="GET",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        docs = payload.get("documents", [])
+        places = [
+            {
+                "name": doc.get("place_name"),
+                "category": doc.get("category_name"),
+                "phone": doc.get("phone") or "정보 없음",
+                "address": doc.get("road_address_name") or doc.get("address_name"),
+                "place_url": doc.get("place_url"),
+            }
+            for doc in docs[:safe_limit]
+        ]
+        return {
+            "mode": "KAKAO_LOCAL_API",
+            "query": search_keyword,
+            "emergency_numbers": {"fire_rescue": "119", "medical_consult": "1339"},
+            "kakao_map_search_url": kakao_map_search_url,
+            "count": len(places),
+            "places": places,
+        }
+    except Exception as e:
+        return {
+            "mode": "FALLBACK_API_ERROR",
+            "query": search_keyword,
+            "emergency_numbers": {"fire_rescue": "119", "medical_consult": "1339"},
+            "kakao_map_search_url": kakao_map_search_url,
+            "places": [],
+            "error": str(e),
+            "guidance": "카카오 로컬 API 조회 중 오류가 발생했습니다. 119 신고 및 카카오맵 검색 링크를 바로 활용하세요.",
+        }
 
 
 @mcp.tool()
