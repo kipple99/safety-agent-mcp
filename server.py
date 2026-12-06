@@ -1,19 +1,26 @@
 import json
 import os
 import urllib.parse
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
 import db
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_KB_PATH = BASE_DIR / "kb.json"
 DEFAULT_SOP_PATH = BASE_DIR / "sop.json"
-DEFAULT_VIEWER_URL = "https://example.com/viewer"
+DEFAULT_VIEWER_URL = "https://kipple99.github.io/safety-agent-mcp/viewer/index.html"
+
+CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+}
 
 mcp = FastMCP(
     "safety-assistant",
@@ -23,12 +30,28 @@ mcp = FastMCP(
 )
 
 
+def _cors_json(data: Any, status_code: int = 200) -> JSONResponse:
+    return JSONResponse(data, status_code=status_code, headers=CORS_HEADERS)
+
+
+def _cors_preflight() -> Response:
+    return Response(status_code=204, headers=CORS_HEADERS)
+
+
 def _get_kb_path() -> Path:
     return Path(os.environ.get("KB_PATH", str(DEFAULT_KB_PATH)))
 
 
 def _get_sop_path() -> Path:
     return Path(os.environ.get("SOP_PATH", str(DEFAULT_SOP_PATH)))
+
+
+def _get_api_base_url() -> str:
+    return (
+        os.environ.get("API_BASE_URL")
+        or os.environ.get("RENDER_EXTERNAL_URL")
+        or ""
+    ).rstrip("/")
 
 
 def _load_json_list(path: Path) -> list[dict[str, Any]]:
@@ -71,6 +94,140 @@ def _match_sop(query: str, sops: list[dict[str, Any]]) -> list[dict[str, Any]]:
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item[1] for item in scored]
 
+
+def _find_sop_for_inspection(inspection: dict[str, Any]) -> dict[str, Any] | None:
+    sops = _load_json_list(_get_sop_path())
+    sop_id = inspection.get("sop_id")
+    if sop_id:
+        for s in sops:
+            if s.get("sop_id") == sop_id:
+                return s
+    matched = _match_sop(inspection.get("location", ""), sops)
+    return matched[0] if matched else None
+
+
+def _build_viewer_url(
+    scenario_type: str,
+    location: str | None = None,
+    risk_score: int | None = None,
+    action_summary: str | None = None,
+    inspection_id: str | None = None,
+    role: str = "worker",
+) -> str:
+    base_url = os.environ.get("VIEWER_BASE_URL", DEFAULT_VIEWER_URL).rstrip("/")
+    params: dict[str, Any] = {"scenario": scenario_type}
+    if inspection_id:
+        params["ticket"] = inspection_id
+    if role:
+        params["role"] = role
+        if role == "after":
+            params["mode"] = "after"
+    if location:
+        params["location"] = location
+    if risk_score is not None:
+        params["score"] = risk_score
+    if action_summary:
+        params["action"] = action_summary
+    api_base = _get_api_base_url()
+    if api_base:
+        params["api"] = api_base
+    return f"{base_url}?{urllib.parse.urlencode(params, encoding='utf-8')}"
+
+
+# =========================================================
+# 웹 체크리스트 & 관리자 승인용 REST API (GitHub Pages 연동)
+# =========================================================
+
+@mcp.custom_route("/api/tickets", methods=["GET", "OPTIONS"])
+async def api_list_tickets(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return _cors_preflight()
+    data = db.list_pending_inspections(due_within_hours=720, min_risk_score=1)
+    return _cors_json(data)
+
+
+@mcp.custom_route("/api/ticket/{inspection_id}", methods=["GET", "OPTIONS"])
+async def api_get_ticket(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return _cors_preflight()
+    inspection_id = request.path_params["inspection_id"]
+    ticket = db.get_inspection(inspection_id, include_photo=True)
+    if not ticket:
+        return _cors_json({"error": f"티켓 '{inspection_id}'를 찾을 수 없습니다."}, status_code=404)
+
+    sop_rule = _find_sop_for_inspection(ticket)
+    history = db.get_incident_history(ticket["location"], days=30)
+    return _cors_json(
+        {
+            "ticket": ticket,
+            "sop": sop_rule,
+            "recent_incidents_30d": history,
+        }
+    )
+
+
+@mcp.custom_route("/api/ticket/{inspection_id}/submit", methods=["POST", "OPTIONS"])
+async def api_submit_ticket(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return _cors_preflight()
+    inspection_id = request.path_params["inspection_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _cors_json({"error": "잘못된 JSON 요청입니다."}, status_code=400)
+
+    ticket = db.get_inspection(inspection_id, include_photo=False)
+    if not ticket:
+        return _cors_json({"error": f"티켓 '{inspection_id}'를 찾을 수 없습니다."}, status_code=404)
+
+    sop_rule = _find_sop_for_inspection(ticket)
+    worker_name = str(body.get("worker_name") or "현장 작업자").strip()
+    checklist_items = body.get("checklist") or []
+    notes = str(body.get("notes") or "")
+    elapsed_minutes = float(body.get("elapsed_minutes", 0.0))
+    photo_data = body.get("photo_data")
+
+    result = db.submit_worker_checklist(
+        inspection_id=inspection_id,
+        worker_name=worker_name,
+        checklist_items=checklist_items,
+        notes=notes,
+        elapsed_minutes=elapsed_minutes,
+        sop_rule=sop_rule,
+        photo_data=photo_data,
+    )
+    return _cors_json(result)
+
+
+@mcp.custom_route("/api/ticket/{inspection_id}/review", methods=["POST", "OPTIONS"])
+async def api_review_ticket(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return _cors_preflight()
+    inspection_id = request.path_params["inspection_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _cors_json({"error": "잘못된 JSON 요청입니다."}, status_code=400)
+
+    approver_name = str(body.get("approver_name") or "").strip()
+    decision = str(body.get("decision") or "approve").strip().lower()
+    comment = str(body.get("comment") or "")
+
+    if not approver_name:
+        return _cors_json({"error": "승인자 실명(approver_name)을 입력하세요."}, status_code=400)
+
+    result = db.review_inspection_by_manager(
+        inspection_id=inspection_id,
+        approver_name=approver_name,
+        decision=decision,
+        comment=comment,
+    )
+    return _cors_json(result)
+
+
+# =========================================================
+# MCP 도구 (기존 9종 + get_inspection_detail)
+# =========================================================
 
 @mcp.tool()
 def kb_search_law(keywords: list[str]) -> dict[str, Any] | str:
@@ -123,10 +280,7 @@ def kb_search_law(keywords: list[str]) -> dict[str, Any] | str:
 
 @mcp.tool()
 def get_facility_context(facility_query: str) -> dict[str, Any]:
-    """
-    특정 설비·공정의 사내 작업표준서(SOP)와 최근 30일 과거 아차사고·지적 이력을 함께 조회합니다.
-    미등록 설비인 경우 is_registered=False를 반환하며, 신규 SOP 초안 등록이 가능함을 안내합니다.
-    """
+    """특정 설비·공정의 사내 작업표준서(SOP)와 최근 30일 과거 아차사고·지적 이력을 함께 조회합니다."""
     try:
         sops = _load_json_list(_get_sop_path())
     except Exception as e:
@@ -142,7 +296,7 @@ def get_facility_context(facility_query: str) -> dict[str, Any]:
     if recurrence_warning:
         warning_note = (
             f"최근 30일 내 유사 이력 {len(history)}건(형식적 종결 후 재발 {formal_check_hits}건)이 감지되었습니다. "
-            "위험성평가 빈도(+1) 상향 및 단순 주의가 아닌 설비·관리적 근본 대책 수립이 필요합니다."
+            "위험성평가 빈도(+1) 상향 및 설비·관리적 근본 대책(보전팀 점검 요청)이 필요합니다."
         )
 
     return {
@@ -156,7 +310,7 @@ def get_facility_context(facility_query: str) -> dict[str, Any]:
         "unregistered_hint": (
             None
             if matched_sops
-            else "사내 SOP 미등록 설비입니다. 공학적 임시 안전조치와 신규 SOP 초안을 작성해 관리자 승인 후 register_custom_sop 도구로 즉시 등록할 수 있습니다."
+            else "사내 SOP 미등록 설비입니다. 임시 안전조치와 신규 SOP 초안을 작성해 register_custom_sop 도구로 즉시 등록할 수 있습니다."
         ),
     }
 
@@ -172,10 +326,7 @@ def register_custom_sop(
     required_evidences: list[str],
     require_manager_approval_score: int = 16,
 ) -> dict[str, Any]:
-    """
-    공장 매뉴얼 텍스트에서 추출하거나 돌발 상황에서 새로 작성한 설비별 작업표준서(SOP)를
-    sop.json에 영구 등록합니다. 등록 즉시 get_facility_context와 조치 검증에 반영됩니다.
-    """
+    """신규 설비·타 업종 안전수칙을 sop.json에 영구 등록합니다."""
     if not facility_name.strip() or not normal_rule.strip():
         return {"error": "설비명(facility_name)과 정상 작업 기준(normal_rule)은 필수입니다."}
     if min_action_minutes < 1:
@@ -224,7 +375,7 @@ def calc_risk_assessment(hazard: str, freq: int, severity: int) -> dict[str, Any
     score = freq * severity
     if score >= 16:
         grade = "매우 높음"
-        action_guide = "즉시 작업 중지 및 긴급 방호·개선 조치 후 재가동"
+        action_guide = "즉시 작업 중지 및 긴급 방호·개선 조치 후 관리자 승인 필수"
     elif score >= 12:
         grade = "높음"
         action_guide = "당일 즉시 개선 조치 및 관리자 확인 필요"
@@ -255,7 +406,7 @@ def register_inspection_schedule(
     risk_score: int,
     sop_id: str | None = None,
 ) -> dict[str, Any] | str:
-    """재점검 및 개선 확인 일정을 SQLite DB에 등록합니다. due_at은 'YYYY-MM-DD HH:MM' 형식입니다."""
+    """작업허가(PTW) 및 재점검 티켓을 SQLite DB에 생성하고 체크리스트 링크를 함께 반환합니다."""
     try:
         datetime.strptime(due_at, "%Y-%m-%d %H:%M")
     except ValueError:
@@ -268,10 +419,61 @@ def register_inspection_schedule(
         risk_score=risk_score,
         sop_id=sop_id,
     )
+    loc_lower = location.lower()
+    if "프레스" in loc_lower or "press" in loc_lower:
+        scenario = "press_pinch"
+    elif "지게차" in loc_lower or "forklift" in loc_lower:
+        scenario = "forklift_pedestrian"
+    else:
+        scenario = "robot_interlock"
+
+    worker_url = _build_viewer_url(
+        scenario_type=scenario,
+        location=location,
+        risk_score=risk_score,
+        inspection_id=inspection["id"],
+        role="worker",
+    )
     return {
-        "message": "점검 일정이 성공적으로 등록되었습니다.",
+        "message": "작업허가·점검 티켓이 생성되었습니다. 작업자에게 아래 체크리스트 링크를 전달하세요.",
         "inspection": inspection,
+        "worker_checklist_url": worker_url,
     }
+
+
+@mcp.tool()
+def get_inspection_detail(inspection_id: str) -> dict[str, Any]:
+    """
+    특정 점검/작업허가 티켓(예: CHK-001)의 현재 상태, 작업자가 웹에서 제출한 체크리스트 항목,
+    사진 첨부 여부, 실제 소요 시간, 반려 이력, 그리고 관리자 승인 화면 링크를 조회합니다.
+    """
+    ticket = db.get_inspection(inspection_id, include_photo=False)
+    if not ticket:
+        return {"error": f"점검 ID '{inspection_id}'를 찾을 수 없습니다."}
+
+    loc_lower = ticket["location"].lower()
+    if "프레스" in loc_lower or "press" in loc_lower:
+        scenario = "press_pinch"
+    elif "지게차" in loc_lower or "forklift" in loc_lower:
+        scenario = "forklift_pedestrian"
+    else:
+        scenario = "robot_interlock"
+
+    ticket["worker_checklist_url"] = _build_viewer_url(
+        scenario_type=scenario,
+        location=ticket["location"],
+        risk_score=ticket["risk_score"],
+        inspection_id=ticket["id"],
+        role="worker",
+    )
+    ticket["manager_review_url"] = _build_viewer_url(
+        scenario_type=scenario,
+        location=ticket["location"],
+        risk_score=ticket["risk_score"],
+        inspection_id=ticket["id"],
+        role="manager",
+    )
+    return ticket
 
 
 @mcp.tool()
@@ -284,32 +486,14 @@ def verify_and_close_inspection(
     approver_name: str | None = None,
 ) -> dict[str, Any]:
     """
-    조치 완료 보고를 4중 무결성 기준(최소 물리 소요 시간, SOP 필수 증빙, 16점 이상 관리자 2단계 승인,
-    반복 반려 감사 플래그)으로 검증해 승인(완료), 관리자 승인 대기, 또는 반려 처리합니다.
-    actor_role은 'worker' 또는 'manager'입니다.
+    조치 완료 보고를 4중 무결성 기준으로 검증해 승인(완료), 관리자 승인 대기, 또는 반려 처리합니다.
+    웹 체크리스트로 이미 1차 통과(관리자 승인 대기)된 건은 관리자(manager) 실명만으로도 최종 승인됩니다.
     """
-    db.init_db()
-    conn = db.get_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT sop_id, location FROM inspections WHERE id = ?", (inspection_id,))
-    row = cur.fetchone()
-    conn.close()
-
-    if not row:
+    ticket = db.get_inspection(inspection_id, include_photo=False)
+    if not ticket:
         return {"error": f"점검 ID '{inspection_id}'를 찾을 수 없습니다."}
 
-    sops = _load_json_list(_get_sop_path())
-    sop_rule = None
-    if row["sop_id"]:
-        for s in sops:
-            if s.get("sop_id") == row["sop_id"]:
-                sop_rule = s
-                break
-    if sop_rule is None:
-        matched = _match_sop(row["location"], sops)
-        if matched:
-            sop_rule = matched[0]
-
+    sop_rule = _find_sop_for_inspection(ticket)
     return db.verify_and_close_inspection(
         inspection_id=inspection_id,
         action_taken=action_taken,
@@ -323,7 +507,7 @@ def verify_and_close_inspection(
 
 @mcp.tool()
 def send_kakao_alert(recipient: str, message: str, risk_level: str) -> dict[str, Any]:
-    """현장 담당자·관리자에게 안전 알림 메시지를 모의(MOCK) 발송하고 미리보기와 로그를 반환합니다."""
+    """현장 작업자·안전관리자에게 카카오톡 안전 알림(승인 요청 / 진입 허가 / 반려)을 모의 발송합니다."""
     sent_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     preview = (
         "━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -342,84 +526,8 @@ def send_kakao_alert(recipient: str, message: str, risk_level: str) -> dict[str,
             "recipient": recipient,
             "risk_level": risk_level,
             "sent_at": sent_at,
-            "note": "모의 발송 모드입니다. 실제 카카오톡/카카오워크 전송은 빌더 연동 확인 후 활성화됩니다.",
         },
     }
-
-
-@mcp.tool()
-def find_nearby_emergency(
-    location_query: str,
-    category: str = "응급실",
-    limit: int = 3,
-) -> dict[str, Any]:
-    """
-    카카오맵 로컬 키워드 검색 API를 활용해 현장 인근 응급실·수지접합 병원·소방서 등을 조회합니다.
-    KAKAO_REST_API_KEY가 없거나 호출 실패 시에도 카카오맵 검색 링크와 응급 대응 가이드를 반환합니다.
-    """
-    safe_limit = max(1, min(int(limit), 5))
-    search_keyword = f"{location_query.strip()} {category.strip()}".strip()
-    kakao_map_search_url = (
-        "https://map.kakao.com/?q=" + urllib.parse.quote(search_keyword)
-    )
-    api_key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
-
-    if not api_key:
-        return {
-            "mode": "FALLBACK_NO_API_KEY",
-            "query": search_keyword,
-            "emergency_numbers": {"fire_rescue": "119", "medical_consult": "1339"},
-            "kakao_map_search_url": kakao_map_search_url,
-            "places": [],
-            "guidance": (
-                "KAKAO_REST_API_KEY가 미설정 상태입니다. 중대·응급 상황 시 즉시 119에 신고하고, "
-                "제공된 카카오맵 검색 링크로 인근 응급실·수지접합 병원을 확인하세요."
-            ),
-        }
-
-    endpoint = (
-        "https://dapi.kakao.com/v2/local/search/keyword.json?query="
-        + urllib.parse.quote(search_keyword)
-        + f"&size={safe_limit}"
-    )
-    req = urllib.request.Request(
-        endpoint,
-        headers={"Authorization": f"KakaoAK {api_key}"},
-        method="GET",
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        docs = payload.get("documents", [])
-        places = [
-            {
-                "name": doc.get("place_name"),
-                "category": doc.get("category_name"),
-                "phone": doc.get("phone") or "정보 없음",
-                "address": doc.get("road_address_name") or doc.get("address_name"),
-                "place_url": doc.get("place_url"),
-            }
-            for doc in docs[:safe_limit]
-        ]
-        return {
-            "mode": "KAKAO_LOCAL_API",
-            "query": search_keyword,
-            "emergency_numbers": {"fire_rescue": "119", "medical_consult": "1339"},
-            "kakao_map_search_url": kakao_map_search_url,
-            "count": len(places),
-            "places": places,
-        }
-    except Exception as e:
-        return {
-            "mode": "FALLBACK_API_ERROR",
-            "query": search_keyword,
-            "emergency_numbers": {"fire_rescue": "119", "medical_consult": "1339"},
-            "kakao_map_search_url": kakao_map_search_url,
-            "places": [],
-            "error": str(e),
-            "guidance": "카카오 로컬 API 조회 중 오류가 발생했습니다. 119 신고 및 카카오맵 검색 링크를 바로 활용하세요.",
-        }
 
 
 @mcp.tool()
@@ -428,8 +536,13 @@ def get_3d_simulation_link(
     location: str | None = None,
     risk_score: int | None = None,
     action_summary: str | None = None,
+    inspection_id: str | None = None,
+    role: str = "worker",
 ) -> dict[str, Any] | str:
-    """3D 사고 시나리오 시뮬레이션 뷰어 URL을 생성합니다. 설비명·위험점수·조치요약을 동적 파라미터로 전달합니다."""
+    """
+    3D 사고 시뮬레이션 + 현장 체크리스트/관리자 승인 웹페이지 URL을 생성합니다.
+    role은 'worker'(작업자 체크리스트), 'manager'(관리자 검토·승인), 'after'(조치 완료 3D) 중 선택합니다.
+    """
     scenarios = {
         "robot_interlock": "자동화 로봇 셀 워크 끼임 시 인터록 우회 진입 협착 시나리오",
         "press_pinch": "프레스 방호장치 미작동 시 손 끼임·절단 사고 시나리오",
@@ -438,20 +551,19 @@ def get_3d_simulation_link(
     if scenario_type not in scenarios:
         return f"오류: 지원하지 않는 시나리오 유형입니다. ({list(scenarios.keys())})"
 
-    base_url = os.environ.get("VIEWER_BASE_URL", DEFAULT_VIEWER_URL).rstrip("/")
-    params: dict[str, Any] = {"scenario": scenario_type}
-    if location:
-        params["location"] = location
-    if risk_score is not None:
-        params["score"] = risk_score
-    if action_summary:
-        params["action"] = action_summary
-
-    query_str = urllib.parse.urlencode(params, encoding="utf-8")
+    url = _build_viewer_url(
+        scenario_type=scenario_type,
+        location=location,
+        risk_score=risk_score,
+        action_summary=action_summary,
+        inspection_id=inspection_id,
+        role=role,
+    )
     return {
         "scenario_type": scenario_type,
+        "role": role,
         "title": scenarios[scenario_type],
-        "url": f"{base_url}?{query_str}",
+        "url": url,
     }
 
 
@@ -459,7 +571,7 @@ def get_3d_simulation_link(
 def list_pending_inspections(
     due_within_hours: int = 24, min_risk_score: int = 12
 ) -> dict[str, Any]:
-    """기한 초과 및 임박한 고위험 미완료·반려 점검 항목을 조회합니다."""
+    """기한 초과, 관리자 승인 대기, 반려 누적 고위험 점검 항목을 우선순위순으로 조회합니다."""
     return db.list_pending_inspections(
         due_within_hours=due_within_hours,
         min_risk_score=min_risk_score,
@@ -467,6 +579,6 @@ def list_pending_inspections(
 
 
 if __name__ == "__main__":
-    db.init_db()  # 서버 재시작 시 SQLite DB 및 시드 데이터 자동 복구 보장
+    db.init_db()
     transport = os.environ.get("MCP_TRANSPORT", "streamable-http")
     mcp.run(transport=transport)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI 안전관리자 · 3D 위험 상황 체험</title>
+  <title>AI 안전 문지기 · 3D 안전작업허가(PTW) 시스템</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -38,21 +38,17 @@
       border-width: 5px 5px 0 5px; border-style: solid;
       border-color: rgba(239, 68, 68, 0.8) transparent transparent transparent;
     }
-    .label-3d.safe {
-      border-color: rgba(34, 197, 94, 0.8); color: #bbf7d0;
-    }
-    .label-3d.safe::after {
-      border-color: rgba(34, 197, 94, 0.8) transparent transparent transparent;
-    }
+    .label-3d.safe { border-color: rgba(34, 197, 94, 0.8); color: #bbf7d0; }
+    .label-3d.safe::after { border-color: rgba(34, 197, 94, 0.8) transparent transparent transparent; }
 
-    /* 상단 좌측 HUD: 쉬운 상황 설명 + 위험도 배지 */
+    /* 상단 좌측 HUD */
     .hud-top-left {
       position: fixed; top: 18px; left: 18px; z-index: 10;
-      width: 350px; max-width: calc(100vw - 36px);
+      width: 330px; max-width: calc(100vw - 36px);
       background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 14px; padding: 16px;
+      border-radius: 14px; padding: 15px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.45);
     }
     .hud-guide {
@@ -77,17 +73,17 @@
     .hud-tag.safe .dot { background: #22c55e; animation: none; }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-    .hud-location { font-size: 18px; font-weight: 800; margin-bottom: 6px; color: #ffffff; }
-    .hud-scenario { font-size: 13px; color: #cbd5e1; margin-bottom: 12px; line-height: 1.45; }
+    .hud-location { font-size: 17px; font-weight: 800; margin-bottom: 6px; color: #ffffff; }
+    .hud-scenario { font-size: 12.5px; color: #cbd5e1; margin-bottom: 11px; line-height: 1.45; }
 
     .score-row {
       display: flex; align-items: center; justify-content: space-between;
-      background: rgba(30, 41, 59, 0.8); border-radius: 10px; padding: 10px 12px;
+      background: rgba(30, 41, 59, 0.8); border-radius: 10px; padding: 9px 12px;
       margin-bottom: 10px;
     }
     .score-label { font-size: 12px; color: #cbd5e1; }
     .score-badge {
-      font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 8px;
       background: #dc2626; color: #fff;
     }
     .score-badge.warn { background: #ea580c; }
@@ -95,18 +91,18 @@
     .score-badge.low  { background: #16a34a; }
 
     .action-box {
-      font-size: 12.5px; line-height: 1.5; color: #e2e8f0;
+      font-size: 12px; line-height: 1.5; color: #e2e8f0;
       background: rgba(30, 41, 59, 0.55);
       border-left: 3px solid #ef4444;
-      padding: 9px 11px; border-radius: 6px;
+      padding: 8px 10px; border-radius: 6px;
     }
     .action-box.safe { border-left-color: #22c55e; }
 
     /* 상단 우측: 씬 전환 탭 */
     .hud-top-right {
-      position: fixed; top: 18px; right: 18px; z-index: 10;
-      display: flex; gap: 6px; flex-wrap: wrap;
-      background: rgba(15, 23, 42, 0.88);
+      position: fixed; top: 18px; right: 18px; z-index: 20;
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 12px; padding: 6px;
@@ -114,25 +110,189 @@
     }
     .scene-btn {
       border: none; background: transparent; color: #cbd5e1;
-      font-size: 12px; font-weight: 700; padding: 8px 12px;
+      font-size: 12px; font-weight: 700; padding: 7px 11px;
       border-radius: 8px; cursor: pointer; transition: 0.15s;
     }
     .scene-btn:hover { background: rgba(148, 163, 184, 0.15); color: #fff; }
     .scene-btn.active { background: #2563eb; color: #fff; }
-
-    /* 우측 체크리스트 & 카메라 포커스 패널 */
-    .hud-right-panel {
-      position: fixed; top: 76px; right: 18px; z-index: 10;
-      width: 285px;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 14px; padding: 14px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    .drawer-toggle-btn {
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc; font-size: 12px; font-weight: 800;
+      padding: 7px 10px; border-radius: 8px; cursor: pointer;
     }
+
+    /* 우측 통합 PTW + 3D 컨트롤 패널 */
+    .ptw-drawer {
+      position: fixed; top: 72px; right: 18px; z-index: 20;
+      width: 375px; max-width: calc(100vw - 36px);
+      max-height: calc(100vh - 155px);
+      display: flex; flex-direction: column;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 16px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+      overflow: hidden;
+      user-select: text;
+    }
+    .ptw-drawer.collapsed { display: none; }
+
+    .drawer-tabs {
+      display: grid; grid-template-columns: 1fr 1fr 0.85fr;
+      background: rgba(30, 41, 59, 0.9);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 6px; gap: 4px;
+    }
+    .tab-btn {
+      border: none; background: transparent; color: #94a3b8;
+      font-size: 12px; font-weight: 800; padding: 8px 6px;
+      border-radius: 9px; cursor: pointer; transition: 0.15s;
+    }
+    .tab-btn:hover { color: #f8fafc; background: rgba(148, 163, 184, 0.12); }
+    .tab-btn.active { background: #2563eb; color: #fff; }
+    .tab-btn.active-mgr { background: #7c3aed; color: #fff; }
+
+    .drawer-body {
+      padding: 14px; overflow-y: auto; flex: 1;
+      scrollbar-width: thin; scrollbar-color: #475569 transparent;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* 공통 폼 / 카드 스타일 */
+    .ticket-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 12px;
+    }
+    .ticket-select {
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 700; flex: 1;
+    }
+    .status-pill {
+      font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .status-pill.todo { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .status-pill.wait { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .status-pill.reject { background: rgba(220, 38, 38, 0.3); color: #fecaca; }
+    .status-pill.done { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+
+    .timer-box {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px; padding: 9px 12px; margin-bottom: 10px;
+    }
+    .timer-val { font-family: monospace; font-size: 17px; font-weight: 800; color: #38bdf8; }
+    .demo-sim-row {
+      display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.6); border-radius: 8px; padding: 7px 10px; margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    .field-label {
+      display: block; font-size: 11.5px; font-weight: 700; color: #cbd5e1;
+      margin-bottom: 5px; margin-top: 10px;
+    }
+    .text-input, .text-area {
+      width: 100%; background: #0f172a; color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px;
+      padding: 8px 10px; font-size: 12.5px; font-family: inherit;
+    }
+    .text-area { min-height: 54px; resize: vertical; }
+
+    .check-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .check-item {
+      background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px; padding: 9px 10px;
+    }
+    .check-item label {
+      display: flex; align-items: flex-start; gap: 8px; cursor: pointer;
+      font-size: 12.5px; line-height: 1.4; color: #f1f5f9; font-weight: 600;
+    }
+    .check-item input[type="checkbox"] {
+      margin-top: 3px; width: 16px; height: 16px; accent-color: #22c55e; flex-shrink: 0;
+    }
+    .check-sub-input {
+      width: 100%; margin-top: 7px; background: #0f172a; color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 6px;
+      padding: 6px 8px; font-size: 11.5px;
+    }
+
+    .photo-box {
+      margin-top: 8px; border: 1px dashed rgba(148, 163, 184, 0.45);
+      border-radius: 10px; padding: 10px; text-align: center;
+      background: rgba(15, 23, 42, 0.65);
+    }
+    .photo-preview {
+      width: 100%; max-height: 150px; object-fit: cover;
+      border-radius: 8px; margin-top: 8px; display: none;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .btn-primary {
+      width: 100%; margin-top: 12px; border: none; border-radius: 10px;
+      padding: 11px 14px; font-size: 13px; font-weight: 800; cursor: pointer;
+      background: #2563eb; color: #fff; transition: 0.15s;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-approve { background: #16a34a; }
+    .btn-approve:hover { background: #15803d; }
+    .btn-reject { background: #dc2626; }
+    .btn-reject:hover { background: #b91c1c; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+
+    .result-card {
+      margin-top: 12px; border-radius: 10px; padding: 11px 12px;
+      font-size: 12px; line-height: 1.5; display: none;
+    }
+    .result-card.show { display: block; }
+    .result-card.reject {
+      background: rgba(220, 38, 38, 0.18); border: 1px solid rgba(239, 68, 68, 0.65); color: #fecaca;
+    }
+    .result-card.wait {
+      background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.65); color: #fde68a;
+    }
+    .result-card.approve {
+      background: rgba(34, 197, 94, 0.18); border: 1px solid rgba(34, 197, 94, 0.65); color: #bbf7d0;
+    }
+    .result-card ul { margin: 6px 0 0 16px; }
+    .mini-switch-btn {
+      margin-top: 8px; width: 100%; border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(15, 23, 42, 0.7); color: #fff; font-size: 12px; font-weight: 700;
+      padding: 7px 10px; border-radius: 8px; cursor: pointer;
+    }
+
+    /* 관리자 상세 카드 */
+    .info-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px;
+    }
+    .info-cell {
+      background: rgba(30, 41, 59, 0.75); border-radius: 8px; padding: 8px 9px;
+      font-size: 11.5px;
+    }
+    .info-cell span { display: block; color: #94a3b8; font-size: 10.5px; margin-bottom: 2px; }
+    .info-cell b { color: #f8fafc; font-size: 12px; }
+    .mgr-box {
+      background: rgba(30, 41, 59, 0.65); border-radius: 10px; padding: 10px;
+      margin-bottom: 10px; font-size: 12px; line-height: 1.5;
+    }
+    .mgr-box-title { font-size: 11.5px; font-weight: 800; color: #93c5fd; margin-bottom: 6px; }
+    .audit-banner {
+      background: rgba(220, 38, 38, 0.22); border: 1px solid rgba(239, 68, 68, 0.6);
+      color: #fecaca; border-radius: 9px; padding: 8px 10px; font-size: 11.5px;
+      font-weight: 700; margin-bottom: 10px;
+    }
+    .api-warn {
+      font-size: 11px; color: #fcd34d; background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px;
+      padding: 7px 9px; margin-bottom: 10px; display: none;
+    }
+
+    /* 기존 3D 상태·포커스 탭 스타일 */
     .panel-title {
-      font-size: 11.5px; font-weight: 800; letter-spacing: 0.03em;
-      color: #cbd5e1;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.03em; color: #cbd5e1;
       margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
     }
     .live-pill {
@@ -149,7 +309,6 @@
     .sensor-val { font-weight: 800; font-size: 11.5px; }
     .sensor-val.danger { color: #f87171; }
     .sensor-val.safe { color: #4ade80; }
-
     .focus-list { display: flex; flex-direction: column; gap: 6px; }
     .focus-btn {
       width: 100%; text-align: left; cursor: pointer;
@@ -159,39 +318,31 @@
       border-radius: 8px; transition: 0.15s;
       display: flex; justify-content: space-between; align-items: center;
     }
-    .focus-btn:hover {
-      background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.6); color: #fff;
-    }
+    .focus-btn:hover { background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.6); color: #fff; }
 
     /* 하단 중앙: 위험 vs 안전 비교 버튼 */
     .hud-bottom {
-      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
-      z-index: 10; display: flex; align-items: center; gap: 10px;
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 15; display: flex; align-items: center; gap: 10px;
       background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.28);
-      border-radius: 999px; padding: 8px 10px;
+      border-radius: 999px; padding: 7px 9px;
       box-shadow: 0 10px 28px rgba(0,0,0,0.45);
     }
     .mode-btn {
-      border: none; cursor: pointer; font-size: 13px; font-weight: 800;
-      padding: 10px 18px; border-radius: 999px; transition: 0.18s;
-      color: #cbd5e1; background: transparent;
+      border: none; cursor: pointer; font-size: 12.5px; font-weight: 800;
+      padding: 9px 16px; border-radius: 999px; transition: 0.18s;
+      color: #cbd5e1; background: transparent; white-space: nowrap;
     }
-    .mode-btn.active-before {
-      background: #dc2626; color: #fff;
-      box-shadow: 0 0 16px rgba(220, 38, 38, 0.55);
-    }
-    .mode-btn.active-after {
-      background: #16a34a; color: #fff;
-      box-shadow: 0 0 16px rgba(22, 163, 74, 0.55);
-    }
-    .hint {
-      position: fixed; bottom: 8px; right: 16px; z-index: 9;
-      font-size: 11px; color: #64748b;
-    }
+    .mode-btn.active-before { background: #dc2626; color: #fff; box-shadow: 0 0 16px rgba(220, 38, 38, 0.55); }
+    .mode-btn.active-after { background: #16a34a; color: #fff; box-shadow: 0 0 16px rgba(22, 163, 74, 0.55); }
+    .hint { position: fixed; bottom: 6px; right: 16px; z-index: 9; font-size: 11px; color: #64748b; }
+
     @media (max-width: 900px) {
-      .hud-right-panel { display: none; }
+      .hud-top-left { display: none; }
+      .ptw-drawer { top: 68px; right: 10px; left: 10px; width: auto; max-width: none; max-height: calc(100vh - 145px); }
+      .hud-top-right { top: 10px; right: 10px; left: 10px; justify-content: space-between; }
     }
   </style>
 </head>
@@ -202,8 +353,8 @@
   <!-- 좌상단 쉬운 안내 카드 -->
   <div class="hud-top-left">
     <div class="hud-guide">
-      🤖 <b>AI 안전관리자 3D 시뮬레이션</b><br/>
-      말로만 듣기 어려운 공장 사고 위험을 눈으로 비교해 보세요.
+      🛡️ <b>AI 안전 문지기 · 3D 작업허가(PTW)</b><br/>
+      위험 상황을 3D로 확인하고, 우측에서 체크·사진 제출 후 승인을 받으세요.
     </div>
     <div id="status-tag" class="hud-tag">
       <span class="dot"></span>
@@ -213,32 +364,127 @@
     <div id="hud-scenario" class="hud-scenario">기계를 안 끄고 안전문만 열고 들어가면 로봇에 끼일 수 있습니다.</div>
     <div class="score-row">
       <span class="score-label">위험도 점수</span>
-      <span id="hud-score" class="score-badge">20 / 20 · 매우 위험</span>
+      <span id="hud-score" class="score-badge">16 / 20 · 매우 위험</span>
     </div>
     <div id="hud-action" class="action-box">
       기계를 완전히 끄고 전원을 열쇠로 잠근 뒤에 들어가야 안전합니다.
     </div>
   </div>
 
-  <!-- 우상단 상황 선택 -->
+  <!-- 우상단 상황 선택 + 패널 토글 -->
   <div class="hud-top-right">
     <button class="scene-btn" data-scene="robot_interlock">🤖 로봇 안전문</button>
     <button class="scene-btn" data-scene="press_pinch">⚙️ 프레스 끼임</button>
     <button class="scene-btn" data-scene="forklift_pedestrian">🚜 지게차 충돌</button>
+    <button id="btn-toggle-drawer" class="drawer-toggle-btn">📋 체크·승인</button>
   </div>
 
-  <!-- 우측 상태 요약 & 화면 확대 버튼 -->
-  <div class="hud-right-panel">
-    <div class="panel-title">
-      <span id="panel-status-title">🚨 지금 위험한 이유</span>
-      <span class="live-pill">3D 체크</span>
+  <!-- 우측 통합 PTW 체크리스트 & 관리자 승인 패널 -->
+  <div id="ptw-drawer" class="ptw-drawer">
+    <div class="drawer-tabs">
+      <button class="tab-btn active" data-tab="worker">👷 작업자 체크</button>
+      <button class="tab-btn" data-tab="manager">🛡️ 관리자 승인</button>
+      <button class="tab-btn" data-tab="inspect">🔍 3D 보기</button>
     </div>
-    <div id="sensor-list" class="sensor-list"></div>
 
-    <div class="panel-title" style="margin-top: 4px;">
-      <span>🔍 가까이서 보기</span>
+    <div class="drawer-body">
+      <div id="api-warn" class="api-warn"></div>
+
+      <!-- 공통 티켓 선택 바 -->
+      <div id="ticket-bar" class="ticket-bar">
+        <select id="ticket-select" class="ticket-select"></select>
+        <span id="ticket-status-pill" class="status-pill todo">미조치</span>
+      </div>
+
+      <!-- 탭 1: 작업자 체크리스트 제출 -->
+      <div id="pane-worker" class="tab-pane active">
+        <div class="timer-box">
+          <div>
+            <div style="font-size:11px; color:#94a3b8;">현장 안전조치 경과 시간</div>
+            <div style="font-size:11px; color:#cbd5e1;" id="min-time-hint">SOP 최소 기준: 5분 이상</div>
+          </div>
+          <div id="elapsed-timer" class="timer-val">00:00</div>
+        </div>
+
+        <label class="demo-sim-row">
+          <input type="checkbox" id="demo-time-boost" />
+          <span>🧪 <b>시연용 시간 경과(+10분 적용)</b> — 꺼두면 10초 꼼수 반려 체험</span>
+        </label>
+
+        <label class="field-label" for="worker-name">작업자 이름</label>
+        <input id="worker-name" class="text-input" type="text" value="응우옌 (라인 작업자)" placeholder="작업자 실명 입력" />
+
+        <label class="field-label">필수 안전조치 체크리스트 (직접 확인 후 체크)</label>
+        <div id="worker-checklist" class="check-list"></div>
+
+        <label class="field-label">현장 조치 사진 첨부 (16점 이상 고위험 필수)</label>
+        <div class="photo-box">
+          <input id="photo-input" type="file" accept="image/*" capture="environment" style="font-size:11.5px; color:#cbd5e1; max-width:100%;" />
+          <div id="photo-status" style="font-size:11px; color:#94a3b8; margin-top:5px;">전원 잠금(LOTO) 또는 안전문 확인 사진을 첨부하세요.</div>
+          <img id="worker-photo-preview" class="photo-preview" alt="현장 첨부 사진 미리보기" />
+        </div>
+
+        <label class="field-label" for="worker-notes">조치 메모 (선택)</label>
+        <textarea id="worker-notes" class="text-area" placeholder="예: 비상정지 후 개인 자물쇠 잠금 및 마스터키 반납 완료"></textarea>
+
+        <button id="btn-worker-submit" class="btn-primary">📤 AI 1차 검증 및 승인 요청 제출</button>
+        <div id="worker-result" class="result-card"></div>
+      </div>
+
+      <!-- 탭 2: 안전관리자 검토 및 최종 승인 -->
+      <div id="pane-manager" class="tab-pane">
+        <div id="mgr-audit-banner" class="audit-banner" style="display:none;"></div>
+
+        <div class="info-grid">
+          <div class="info-cell"><span>작업자</span><b id="mgr-worker">-</b></div>
+          <div class="info-cell"><span>소요 시간</span><b id="mgr-minutes">-</b></div>
+          <div class="info-cell"><span>위험성 점수</span><b id="mgr-score">-</b></div>
+          <div class="info-cell"><span>누적 반려</span><b id="mgr-rejects">0회</b></div>
+        </div>
+
+        <div class="mgr-box">
+          <div class="mgr-box-title">📋 작업자가 제출한 체크리스트 · 증빙</div>
+          <div id="mgr-evidences" style="color:#e2e8f0;">아직 제출된 체크리스트가 없습니다.</div>
+        </div>
+
+        <div class="mgr-box">
+          <div class="mgr-box-title">📷 작업자 첨부 현장 사진</div>
+          <div id="mgr-photo-empty" style="color:#94a3b8; font-size:11.5px;">첨부된 사진이 없습니다.</div>
+          <img id="mgr-photo-preview" class="photo-preview" alt="관리자 검토용 현장 사진" />
+        </div>
+
+        <div class="mgr-box">
+          <div class="mgr-box-title">⚠️ 최근 30일 동일 설비 재발 이력</div>
+          <div id="mgr-history" style="color:#cbd5e1; font-size:11.5px;">조회 중...</div>
+        </div>
+
+        <label class="field-label" for="approver-name">안전관리자 실명 (2단계 4-Eyes 승인)</label>
+        <input id="approver-name" class="text-input" type="text" value="김민수 (안전관리자)" placeholder="승인자 실명 입력" />
+
+        <label class="field-label" for="mgr-comment">검토 의견 / 반려 사유 (선택)</label>
+        <input id="mgr-comment" class="text-input" type="text" placeholder="예: 자물쇠·센서 사진 확인 완료, 작업 진입 허가" />
+
+        <div class="btn-row">
+          <button id="btn-mgr-approve" class="btn-primary btn-approve" style="margin-top:0;">✅ 최종 승인(진입 허가)</button>
+          <button id="btn-mgr-reject" class="btn-primary btn-reject" style="margin-top:0;">❌ 반려(재조치 요청)</button>
+        </div>
+        <div id="mgr-result" class="result-card"></div>
+      </div>
+
+      <!-- 탭 3: 기존 3D 상태 요약 & 카메라 포커스 -->
+      <div id="pane-inspect" class="tab-pane">
+        <div class="panel-title">
+          <span id="panel-status-title">🚨 지금 위험한 이유</span>
+          <span class="live-pill">3D 체크</span>
+        </div>
+        <div id="sensor-list" class="sensor-list"></div>
+
+        <div class="panel-title" style="margin-top: 4px;">
+          <span>🔍 가까이서 보기</span>
+        </div>
+        <div id="focus-list" class="focus-list"></div>
+      </div>
     </div>
-    <div id="focus-list" class="focus-list"></div>
   </div>
 
   <!-- 하단 위험/안전 비교 버튼 -->
@@ -252,15 +498,32 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script>
+    // =========================================================
+    // 0. Render 백엔드 API 기본 주소 (URL에 ?api=가 없을 때 사용)
+    //    ★ 본인 Render 주소를 아래에 입력해 두세요 (끝에 / 제외)
+    // =========================================================
+    const DEFAULT_API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:8000'
+      : ''; // 예: 'https://safety-agent-mcp.onrender.com'
+
     // 1. URL 파라미터 파싱
     const params = new URLSearchParams(window.location.search);
+    const API_BASE = (params.get('api') || DEFAULT_API_BASE).replace(/\/+$/, '');
+    let currentTicketId = params.get('ticket') || 'CHK-001';
+    const initialRole = params.get('role') || 'worker';
+
     const SCENARIO_META = {
       robot_interlock: {
-        defaultLocation: '자동화 로봇 구역 (1라인)',
+        defaultLocation: '자동화 로봇 셀 1라인',
         subtitle: '부품이 걸렸을 때 기계를 안 끄고 안전문만 열고 들어가면, 로봇이 갑자기 움직여 끼일 수 있습니다.',
-        defaultScore: 20,
+        defaultScore: 16,
         beforeAction: '⚠️ 안전문을 억지로 열고 들어간 상태입니다. 로봇이 언제든 다시 움직일 수 있어 매우 위험합니다.',
         afterAction: '✅ 로봇을 완전히 끄고, 전원함에 개인 자물쇠를 잠근 뒤 안전하게 밖에서 대기 중입니다.',
+        defaultChecklist: [
+          '인터록 우회 키 회수 및 관리자 보관함 반납 번호',
+          '안전문 도어 센서 정상 작동 테스트 결과',
+          '비상정지(E-Stop) 및 전원 개인 자물쇠(LOTO) 잠금 확인'
+        ],
         sensors: {
           before: [
             { name: '안전문 잠금', val: '억지로 열림 (위험)', danger: true },
@@ -286,6 +549,11 @@
         defaultScore: 16,
         beforeAction: '⚠️ 손 감지 센서가 꺼져 있고, 기계가 내려오지 않게 막아주는 받침대도 없는 상태입니다.',
         afterAction: '✅ 손 감지 센서를 켜고, 기계가 못 내려오게 안전 받침대 2개를 단단히 끼웠습니다.',
+        defaultChecklist: [
+          '주전원 차단 및 개인 LOTO 자물쇠 체결',
+          '잔압 배기 게이지 0 bar 확인',
+          '안전블록(받침대) 2개 체결 및 손 감지 센서 정상 확인'
+        ],
         sensors: {
           before: [
             { name: '손 감지 센서', val: '꺼짐 (위험)', danger: true },
@@ -309,6 +577,11 @@
         defaultScore: 12,
         beforeAction: '⚠️ 사람과 지게차가 같은 길로 다니고 있고, 후진 경고등도 없어서 충돌 위험이 큽니다.',
         afterAction: '✅ 초록색 사람 전용 길과 울타리를 만들고, 지게차 뒤쪽에 파란 경고등을 켰습니다.',
+        defaultChecklist: [
+          '보행자 통로 차단 바·울타리 설치 확인',
+          '지게차 후진 파란 경고등·경보음 작동 확인',
+          '유도자 배치 및 작업 구역 출입 통제 확인'
+        ],
         sensors: {
           before: [
             { name: '사람 안전 울타리', val: '없음 (길 섞임)', danger: true },
@@ -334,7 +607,15 @@
     const customScore = params.get('score') ? parseInt(params.get('score'), 10) : null;
     const customAction = params.get('action');
 
-    // 2. Three.js 기본 씬 구성
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // =========================================================
+    // 2. Three.js 기본 씬 구성 (기존 3D 그대로 유지)
+    // =========================================================
     const container = document.getElementById('canvas-container');
     const labelsLayer = document.getElementById('labels-layer');
     const scene = new THREE.Scene();
@@ -357,17 +638,11 @@
     controls.minDistance = 3.5;
     controls.maxDistance = 26;
 
-    // 부드러운 카메라 이동(포커스) 상태
     let camLerp = null;
     function focusCamera(posArr, targetArr) {
-      camLerp = {
-        pos: new THREE.Vector3(...posArr),
-        target: new THREE.Vector3(...targetArr),
-        alpha: 0
-      };
+      camLerp = { pos: new THREE.Vector3(...posArr), target: new THREE.Vector3(...targetArr) };
     }
 
-    // 조명
     scene.add(new THREE.AmbientLight(0xdbeafe, 0.58));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
     dirLight.position.set(8, 14, 8);
@@ -379,7 +654,6 @@
     fillLight.position.set(-7, 6, -6);
     scene.add(fillLight);
 
-    // 공장 에폭시 바닥 + 그리드
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(44, 44),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.15 })
@@ -392,7 +666,6 @@
     grid.position.y = 0.01;
     scene.add(grid);
 
-    // 주변 공장 환경 실루엣
     function buildFactoryContext() {
       const envGroup = new THREE.Group();
       const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.6 });
@@ -434,10 +707,10 @@
     }
     buildFactoryContext();
 
-    // 동적 씬 컨테이너 & 3D 라벨 목록
     const stageGroup = new THREE.Group();
     scene.add(stageGroup);
     let activeLabels = [];
+    let animUpdate = null;
 
     function addLabel3D(text, x, y, z, isSafe = false) {
       const el = document.createElement('div');
@@ -448,9 +721,7 @@
     }
 
     function clearStage() {
-      while (stageGroup.children.length > 0) {
-        stageGroup.remove(stageGroup.children[0]);
-      }
+      while (stageGroup.children.length > 0) stageGroup.remove(stageGroup.children[0]);
       labelsLayer.innerHTML = '';
       activeLabels = [];
       animUpdate = null;
@@ -490,9 +761,6 @@
       return g;
     }
 
-    let animUpdate = null;
-
-    // 씬 1: 자동화 로봇 셀
     function buildRobotScene(isAfter) {
       const zoneMat = new THREE.MeshBasicMaterial({
         color: isAfter ? 0x16a34a : 0xdc2626, transparent: true, opacity: 0.22
@@ -654,7 +922,6 @@
       };
     }
 
-    // 씬 2: 유압 프레스
     function buildPressScene(isAfter) {
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.2), frameMat);
@@ -701,7 +968,6 @@
       };
     }
 
-    // 씬 3: 출하장 지게차
     function buildForkliftScene(isAfter) {
       const road = new THREE.Mesh(
         new THREE.PlaneGeometry(14, 4.4),
@@ -759,12 +1025,9 @@
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
       worker.position.set(-2.2, 0, isAfter ? 3.2 : 0.4); stageGroup.add(worker);
 
-      animUpdate = (t) => {
-        fl.position.x = Math.sin(t * 1.4) * 3.2 + 1.2;
-      };
+      animUpdate = (t) => { fl.position.x = Math.sin(t * 1.4) * 3.2 + 1.2; };
     }
 
-    // 3. HUD 및 씬 렌더링 갱신
     function renderCurrent() {
       clearStage();
       const meta = SCENARIO_META[currentSceneKey];
@@ -841,6 +1104,331 @@
       });
     }
 
+    // =========================================================
+    // 3. PTW 체크리스트 & 관리자 승인 인터랙션 로직
+    // =========================================================
+    let pageOpenedAt = Date.now();
+    let uploadedPhotoBase64 = null;
+    let currentTicketPayload = null;
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active', 'active-mgr');
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add(tabName === 'manager' ? 'active-mgr' : 'active');
+        }
+      });
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById(`pane-${tabName}`);
+      if (target) target.classList.add('active');
+      document.getElementById('ticket-bar').style.display = tabName === 'inspect' ? 'none' : 'flex';
+      if (tabName === 'manager' && API_BASE) loadTicketDetail(currentTicketId);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+      document.getElementById('ptw-drawer').classList.toggle('collapsed');
+    });
+
+    // 실시간 타이머 (1초마다 갱신)
+    function getElapsedMinutes() {
+      const realSec = Math.floor((Date.now() - pageOpenedAt) / 1000);
+      const boostMin = document.getElementById('demo-time-boost').checked ? 10 : 0;
+      return Number(((realSec / 60) + boostMin).toFixed(2));
+    }
+    setInterval(() => {
+      const realSec = Math.floor((Date.now() - pageOpenedAt) / 1000);
+      const boostSec = document.getElementById('demo-time-boost').checked ? 600 : 0;
+      const total = realSec + boostSec;
+      const mm = String(Math.floor(total / 60)).padStart(2, '0');
+      const ss = String(total % 60).padStart(2, '0');
+      document.getElementById('elapsed-timer').textContent = `${mm}:${ss}`;
+    }, 1000);
+
+    // 사진 업로드 -> Canvas 리사이징 (최대 640px, JPEG 0.7)
+    document.getElementById('photo-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) {
+        uploadedPhotoBase64 = null;
+        document.getElementById('worker-photo-preview').style.display = 'none';
+        document.getElementById('photo-status').textContent = '사진이 선택되지 않았습니다.';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 640;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          uploadedPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+          const preview = document.getElementById('worker-photo-preview');
+          preview.src = uploadedPhotoBase64;
+          preview.style.display = 'block';
+          document.getElementById('photo-status').textContent = `✅ 사진 첨부 준비 완료 (${Math.round(uploadedPhotoBase64.length / 1024)}KB)`;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function renderChecklistForm(items) {
+      const box = document.getElementById('worker-checklist');
+      const list = (items && items.length) ? items : SCENARIO_META[currentSceneKey].defaultChecklist;
+      box.innerHTML = list.map((label, idx) => {
+        const needsInput = /번호|결과|테스트|온도|압력/.test(label);
+        const placeholder = /번호/.test(label) ? '예: 관리자 보관함 3번' : '예: 도어 개방 시 정지 3회 정상';
+        return `
+          <div class="check-item">
+            <label>
+              <input type="checkbox" class="chk-box" data-idx="${idx}" data-label="${escapeHtml(label)}" />
+              <span>${escapeHtml(label)}</span>
+            </label>
+            ${needsInput ? `<input type="text" class="check-sub-input" data-idx="${idx}" placeholder="${placeholder}" />` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateStatusPill(statusText) {
+      const pill = document.getElementById('ticket-status-pill');
+      pill.textContent = statusText || '미조치';
+      pill.className = 'status-pill ' + (
+        statusText === '완료' ? 'done' :
+        statusText === '관리자 승인 대기' ? 'wait' :
+        statusText?.includes('반려') ? 'reject' : 'todo'
+      );
+    }
+
+    async function loadTicketList() {
+      const select = document.getElementById('ticket-select');
+      if (!API_BASE) {
+        select.innerHTML = `<option value="${escapeHtml(currentTicketId)}">${escapeHtml(currentTicketId)} (오프라인 미리보기)</option>`;
+        const warn = document.getElementById('api-warn');
+        warn.style.display = 'block';
+        warn.innerHTML = '⚠️ 백엔드 API 주소가 연결되지 않았습니다. URL에 <code>?api=Render주소</code>를 붙이거나 <code>DEFAULT_API_BASE</code>를 설정하세요.';
+        renderChecklistForm();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/tickets`);
+        const data = await res.json();
+        const tickets = data.inspections || [];
+        const hasCurrent = tickets.some(t => t.id === currentTicketId);
+        const options = [];
+        if (!hasCurrent && currentTicketId) {
+          options.push(`<option value="${escapeHtml(currentTicketId)}">${escapeHtml(currentTicketId)}</option>`);
+        }
+        tickets.forEach(t => {
+          options.push(`<option value="${escapeHtml(t.id)}">${escapeHtml(t.id)} · ${escapeHtml(t.location)} (${escapeHtml(t.status)})</option>`);
+        });
+        select.innerHTML = options.join('') || `<option value="CHK-001">CHK-001</option>`;
+        select.value = currentTicketId;
+      } catch (err) {
+        select.innerHTML = `<option value="${escapeHtml(currentTicketId)}">${escapeHtml(currentTicketId)}</option>`;
+      }
+    }
+
+    async function loadTicketDetail(ticketId) {
+      if (!API_BASE) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/ticket/${encodeURIComponent(ticketId)}`);
+        if (!res.ok) throw new Error('티켓 조회 실패');
+        const data = await res.json();
+        currentTicketPayload = data;
+        const t = data.ticket;
+        const sop = data.sop;
+
+        updateStatusPill(t.status);
+        document.getElementById('min-time-hint').textContent = `SOP 최소 기준: ${sop?.min_action_minutes ?? 5}분 이상`;
+        renderChecklistForm(sop?.required_evidences);
+
+        // 관리자 탭 채우기
+        document.getElementById('mgr-worker').textContent = t.worker_name || '미제출';
+        document.getElementById('mgr-minutes').textContent = t.action_minutes != null ? `${t.action_minutes}분` : '-';
+        document.getElementById('mgr-score').textContent = `${t.risk_score} / 20점`;
+        document.getElementById('mgr-rejects').textContent = `${t.reject_count || 0}회`;
+
+        const auditBanner = document.getElementById('mgr-audit-banner');
+        if (t.audit_flag) {
+          auditBanner.style.display = 'block';
+          auditBanner.textContent = `🚨 감사 경고: ${t.audit_flag}`;
+        } else {
+          auditBanner.style.display = 'none';
+        }
+
+        const evEl = document.getElementById('mgr-evidences');
+        if (t.evidences && t.evidences.length) {
+          evEl.innerHTML = `<ul style="margin-left:16px;">${t.evidences.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`
+            + (t.action_taken ? `<div style="margin-top:6px; color:#94a3b8;">메모: ${escapeHtml(t.action_taken)}</div>` : '');
+        } else {
+          evEl.textContent = '아직 작업자가 제출한 체크리스트가 없습니다.';
+        }
+
+        const mgrImg = document.getElementById('mgr-photo-preview');
+        const mgrEmpty = document.getElementById('mgr-photo-empty');
+        if (t.photo_data) {
+          mgrImg.src = t.photo_data;
+          mgrImg.style.display = 'block';
+          mgrEmpty.style.display = 'none';
+        } else {
+          mgrImg.style.display = 'none';
+          mgrEmpty.style.display = 'block';
+        }
+
+        const hist = data.recent_incidents_30d || [];
+        const histEl = document.getElementById('mgr-history');
+        if (hist.length) {
+          histEl.innerHTML = `<div style="color:#fca5a5; font-weight:700; margin-bottom:4px;">최근 30일 내 ${hist.length}회 반복 발생 (보전팀 설비 점검 권장)</div>`
+            + hist.map(h => `• [${escapeHtml(h.occurred_at)}] ${escapeHtml(h.summary)}`).join('<br/>');
+        } else {
+          histEl.textContent = '최근 30일 내 유사 재발 이력이 없습니다.';
+        }
+
+        if (t.status === '완료') {
+          currentMode = 'after';
+          renderCurrent();
+        }
+      } catch (err) {
+        const warn = document.getElementById('api-warn');
+        warn.style.display = 'block';
+        warn.textContent = `⚠️ 서버 연결 지연(Render 콜드스타트일 수 있음): ${err.message}`;
+      }
+    }
+
+    document.getElementById('ticket-select').addEventListener('change', (e) => {
+      currentTicketId = e.target.value;
+      loadTicketDetail(currentTicketId);
+    });
+
+    // 작업자 제출 버튼
+    document.getElementById('btn-worker-submit').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-worker-submit');
+      const card = document.getElementById('worker-result');
+      if (!API_BASE) {
+        card.className = 'result-card show reject';
+        card.textContent = 'API 서버 주소가 설정되지 않았습니다. DEFAULT_API_BASE에 Render 주소를 입력하세요.';
+        return;
+      }
+
+      const checklist = Array.from(document.querySelectorAll('.chk-box')).map(cb => {
+        const idx = cb.dataset.idx;
+        const sub = document.querySelector(`.check-sub-input[data-idx="${idx}"]`);
+        return {
+          label: cb.dataset.label,
+          checked: cb.checked,
+          value: sub ? sub.value.trim() : ''
+        };
+      });
+
+      const payload = {
+        worker_name: document.getElementById('worker-name').value.trim() || '현장 작업자',
+        checklist,
+        notes: document.getElementById('worker-notes').value.trim(),
+        elapsed_minutes: getElapsedMinutes(),
+        photo_data: uploadedPhotoBase64
+      };
+
+      btn.disabled = true;
+      btn.textContent = '⏳ AI 1차 무결성 검증 중...';
+      try {
+        const res = await fetch(`${API_BASE}/api/ticket/${encodeURIComponent(currentTicketId)}/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        updateStatusPill(data.status);
+
+        if (data.verdict === 'REJECTED') {
+          card.className = 'result-card show reject';
+          card.innerHTML = `
+            <b>❌ AI 1차 검증 반려 (${data.reject_count || 1}회 누적)</b>
+            <ul>${(data.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
+            ${data.audit_flag ? `<div style="margin-top:6px;">🚨 ${escapeHtml(data.audit_flag)}</div>` : ''}
+            <div style="margin-top:6px;">진입하지 말고 위 항목을 보완한 뒤 다시 제출하세요.</div>
+          `;
+        } else if (data.verdict === 'PENDING_MANAGER_APPROVAL') {
+          card.className = 'result-card show wait';
+          card.innerHTML = `
+            <b>⏳ AI 1차 검증 통과! 안전관리자 승인 대기 중</b>
+            <div style="margin-top:4px;">측정 소요시간 ${data.elapsed_minutes}분 · 사진 및 체크리스트가 안전관리자에게 전달되었습니다. 최종 승인 전까지 진입 금지!</div>
+            <button class="mini-switch-btn" onclick="switchTab('manager')">🛡️ 안전관리자 화면으로 전환해 승인하기 →</button>
+          `;
+        } else {
+          card.className = 'result-card show approve';
+          card.innerHTML = `<b>✅ 안전조치 확인 완료!</b><div>${escapeHtml(data.message || '')}</div>`;
+          currentMode = 'after';
+          renderCurrent();
+        }
+        await loadTicketList();
+      } catch (err) {
+        card.className = 'result-card show reject';
+        card.textContent = `제출 중 오류가 발생했습니다: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📤 AI 1차 검증 및 승인 요청 제출';
+      }
+    });
+
+    // 관리자 승인 / 반려 버튼
+    async function submitManagerReview(decision) {
+      const card = document.getElementById('mgr-result');
+      const approverName = document.getElementById('approver-name').value.trim();
+      if (!approverName) {
+        card.className = 'result-card show reject';
+        card.textContent = '안전관리자 실명을 입력하세요.';
+        return;
+      }
+      if (!API_BASE) {
+        card.className = 'result-card show reject';
+        card.textContent = 'API 서버 주소가 설정되지 않았습니다.';
+        return;
+      }
+
+      const comment = document.getElementById('mgr-comment').value.trim();
+      try {
+        const res = await fetch(`${API_BASE}/api/ticket/${encodeURIComponent(currentTicketId)}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approver_name: approverName, decision, comment })
+        });
+        const data = await res.json();
+        updateStatusPill(data.status);
+
+        if (data.verdict === 'APPROVED') {
+          card.className = 'result-card show approve';
+          card.innerHTML = `
+            <b>✅ 최종 승인 완료 — 작업자 진입 허가!</b>
+            <div style="margin-top:4px;">승인자: ${escapeHtml(approverName)} · 3D 화면이 안전 상태로 전환되었습니다. 에이전트 채팅창에서 중대재해처벌법 증빙 리포트를 확인하세요.</div>
+          `;
+          currentMode = 'after';
+          renderCurrent();
+        } else {
+          card.className = 'result-card show reject';
+          card.innerHTML = `
+            <b>❌ 반려 처리 완료</b>
+            <div style="margin-top:4px;">${escapeHtml((data.reasons || [data.message]).join(' / '))}</div>
+          `;
+        }
+        await loadTicketDetail(currentTicketId);
+        await loadTicketList();
+      } catch (err) {
+        card.className = 'result-card show reject';
+        card.textContent = `승인 처리 중 오류: ${err.message}`;
+      }
+    }
+
+    document.getElementById('btn-mgr-approve').addEventListener('click', () => submitManagerReview('approve'));
+    document.getElementById('btn-mgr-reject').addEventListener('click', () => submitManagerReview('reject'));
+
+    // 기존 씬/모드 이벤트
     document.getElementById('btn-before').addEventListener('click', () => { currentMode = 'before'; renderCurrent(); });
     document.getElementById('btn-after').addEventListener('click', () => { currentMode = 'after'; renderCurrent(); });
     document.querySelectorAll('.scene-btn').forEach(btn => {
@@ -858,7 +1446,6 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // 3D 라벨 2D 투영 업데이트
     const tempVec = new THREE.Vector3();
     function updateLabels() {
       activeLabels.forEach(({ el, pos }) => {
@@ -889,7 +1476,14 @@
       renderer.render(scene, camera);
     }
 
+    // 초기 실행
     renderCurrent();
+    renderChecklistForm();
+    if (initialRole === 'manager') switchTab('manager');
+    else if (initialRole === 'after') switchTab('inspect');
+    else switchTab('worker');
+
+    loadTicketList().then(() => loadTicketDetail(currentTicketId));
     animate();
   </script>
 </body>
