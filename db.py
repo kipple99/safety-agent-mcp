@@ -264,6 +264,9 @@ def _serialize_inspection(row: sqlite3.Row, include_photo: bool = False) -> dict
         except json.JSONDecodeError:
             checklist = []
 
+    pass_cnt = sum(1 for c in checklist if c.get("result") == "P" or (c.get("result") is None and c.get("checked")))
+    fail_cnt = sum(1 for c in checklist if c.get("result") == "F")
+
     data = {
         "id": row["id"],
         "title": row["title"],
@@ -277,6 +280,11 @@ def _serialize_inspection(row: sqlite3.Row, include_photo: bool = False) -> dict
         "action_taken": row["action_taken"],
         "evidences": evidences,
         "checklist": checklist,
+        "pf_summary": {
+            "pass": pass_cnt,
+            "fail": fail_cnt,
+            "total": len(checklist),
+        },
         "has_photo": bool(row["photo_data"]),
         "action_minutes": row["action_minutes"],
         "approver_name": row["approver_name"],
@@ -289,7 +297,6 @@ def _serialize_inspection(row: sqlite3.Row, include_photo: bool = False) -> dict
     if include_photo:
         data["photo_data"] = row["photo_data"]
     return data
-
 
 def get_inspection(inspection_id: str, include_photo: bool = False) -> dict[str, Any] | None:
     init_db()
@@ -440,9 +447,9 @@ def submit_worker_checklist(
     photo_data: str | None = None,
 ) -> dict[str, Any]:
     """
-    작업자가 3D + 체크리스트 웹페이지에서 직접 제출한 항목·사진·소요시간을 AI가 1차 자동 검증합니다.
-    - 시간 미달 / 체크 누락 / 고위험 사진 누락 시 즉시 REJECTED
-    - 통과 시 고위험(16점 이상)은 PENDING_MANAGER_APPROVAL(관리자 승인 대기)로 전환
+    작업자가 자주검사(P/F) 웹페이지에서 원탭 제출한 항목·사진·소요시간을 AI가 1차 자동 검증합니다.
+    - 시간 미달 / F(미조치) 또는 미선택 항목 존재 / 16점 이상 사진 누락 시 즉시 REJECTED
+    - 통과 시 중대재해처벌법 증빙용 P/F 기록을 저장하고 고위험은 관리자 승인 대기로 전환
     """
     init_db()
     conn = get_connection()
@@ -457,13 +464,28 @@ def submit_worker_checklist(
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
     actual_minutes = round(max(0.0, float(elapsed_minutes)), 2)
 
-    checked_evidences = [
-        f"{item.get('label', '')}" + (f" ({item['value']})" if item.get("value") else "")
-        for item in checklist_items
-        if item.get("checked")
-    ]
+    normalized_items: list[dict[str, Any]] = []
+    evidences_log: list[str] = []
+    failed_items: list[str] = []
+    unselected_items: list[str] = []
+
+    for item in checklist_items:
+        label = str(item.get("label", "필수 항목")).strip()
+        res = item.get("result")
+        if res not in ("P", "F"):
+            res = "P" if item.get("checked") is True else None
+
+        normalized_items.append({"label": label, "result": res, "checked": res == "P"})
+        if res == "P":
+            evidences_log.append(f"[P 양호] {label}")
+        elif res == "F":
+            evidences_log.append(f"[F 미조치] {label}")
+            failed_items.append(label)
+        else:
+            unselected_items.append(label)
+
     if photo_data:
-        checked_evidences.append("현장 안전조치 사진 첨부 완료")
+        evidences_log.append("현장 안전조치 사진 첨부 완료")
 
     reasons: list[str] = []
     audit_flag = row["audit_flag"]
@@ -476,21 +498,20 @@ def submit_worker_checklist(
         )
         audit_flag = "단시간 형식적 체크 의심 — 현장 불시 실사 권고"
 
-    # [2중] 체크리스트 필수 항목 누락 검증
-    unchecked = [item.get("label", "필수 항목") for item in checklist_items if not item.get("checked")]
-    if unchecked:
-        reasons.append(f"미체크 안전 항목 존재 ({len(unchecked)}건: {', '.join(unchecked)})")
-
-    required_evidences = sop_rule.get("required_evidences", []) if sop_rule else []
-    if not checklist_items and required_evidences:
-        reasons.append("체크리스트 항목이 제출되지 않았습니다.")
+    # [2중] 자주검사 P/F 판정 검증
+    if not normalized_items:
+        reasons.append("자주검사 항목이 제출되지 않았습니다.")
+    if failed_items:
+        reasons.append(f"미조치(F) 항목 존재 ({len(failed_items)}건: {', '.join(failed_items)})")
+    if unselected_items:
+        reasons.append(f"P/F 미선택 항목 존재 ({len(unselected_items)}건: {', '.join(unselected_items)})")
 
     # 고위험(16점 이상) 사진 필수 게이트
     approval_threshold = sop_rule.get("require_manager_approval_score", 16) if sop_rule else 16
     if row["risk_score"] >= approval_threshold and not photo_data:
-        reasons.append("16점 이상 고위험 작업은 현장 조치 사진 첨부가 필수입니다.")
+        reasons.append("16점 이상 고위험 작업은 현장 조치 사진 1장 첨부가 필수입니다.")
 
-    action_summary = notes.strip() if notes and notes.strip() else f"작업자({worker_name}) 모바일 체크리스트 제출"
+    action_summary = notes.strip() if notes and notes.strip() else f"작업자({worker_name}) 자주검사 P/F 제출"
 
     if reasons:
         new_reject_count = (row["reject_count"] or 0) + 1
@@ -518,8 +539,8 @@ def submit_worker_checklist(
             (
                 worker_name,
                 action_summary,
-                json.dumps(checked_evidences, ensure_ascii=False),
-                json.dumps(checklist_items, ensure_ascii=False),
+                json.dumps(evidences_log, ensure_ascii=False),
+                json.dumps(normalized_items, ensure_ascii=False),
                 photo_data,
                 actual_minutes,
                 new_reject_count,
@@ -565,8 +586,8 @@ def submit_worker_checklist(
             (
                 worker_name,
                 action_summary,
-                json.dumps(checked_evidences, ensure_ascii=False),
-                json.dumps(checklist_items, ensure_ascii=False),
+                json.dumps(evidences_log, ensure_ascii=False),
+                json.dumps(normalized_items, ensure_ascii=False),
                 photo_data,
                 actual_minutes,
                 audit_flag,
@@ -585,7 +606,7 @@ def submit_worker_checklist(
             "location": row["location"],
             "risk_score": row["risk_score"],
             "elapsed_minutes": actual_minutes,
-            "evidences": checked_evidences,
+            "evidences": evidences_log,
             "has_photo": bool(photo_data),
             "message": "AI 1차 검증 통과! 안전관리자에게 최종 승인 요청이 전달되었습니다. 승인 완료 통보 전까지 설비에 진입하지 마세요.",
         }
@@ -609,8 +630,8 @@ def submit_worker_checklist(
         (
             worker_name,
             action_summary,
-            json.dumps(checked_evidences, ensure_ascii=False),
-            json.dumps(checklist_items, ensure_ascii=False),
+            json.dumps(evidences_log, ensure_ascii=False),
+            json.dumps(normalized_items, ensure_ascii=False),
             photo_data,
             actual_minutes,
             now_str,
@@ -628,7 +649,6 @@ def submit_worker_checklist(
         "elapsed_minutes": actual_minutes,
         "message": "안전조치 확인이 완료되었습니다. 작업을 진행하세요.",
     }
-
 
 def review_inspection_by_manager(
     inspection_id: str,
