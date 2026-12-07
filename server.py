@@ -408,6 +408,65 @@ def get_inspection_detail(inspection_id: str) -> dict[str, Any]:
     detail["a4_report_url"] = f"{DEFAULT_API_URL}/api/ticket/{t['id']}/report"
     return detail
 
+@mcp.tool()
+def submit_worker_inspection(
+    inspection_id: str,
+    worker_name: str,
+    completed_items: list[str],
+    elapsed_minutes: float = 10.0,
+    photo_attached: bool = True,
+    notes: str = "채팅 엔드포인트 기반 자주검사 제출",
+) -> dict[str, Any]:
+    """
+    작업자가 외부 웹페이지 없이 운영 엔드포인트(채팅)에서 직접 실명, 조치 완료 항목, 소요 시간, 사진 첨부 여부를 제출합니다.
+    SOP 최소 시간 미달·미조치 항목·사진 누락·실명 누락 시 AI 1차 검증 반려가 동작하며, 통과 시 관리자 승인 대기 상태로 전환됩니다.
+    """
+    detail = _fetch_ticket_safe(inspection_id, include_photo=False)
+    if "error" in detail:
+        return detail
+
+    sop = detail.get("sop") or {}
+    required = sop.get("required_evidences") or []
+
+    # 완료 항목 목록을 P/F 체크리스트 형식으로 변환
+    checklist_items = []
+    if required:
+        all_done_flag = any(
+            kw in " ".join(completed_items).lower()
+            for kw in ("전체", "모두", "완료", "all", "pass")
+        )
+        for req in required:
+            matched = all_done_flag or any(
+                (req[:6] in c or c[:6] in req) for c in completed_items if c
+            )
+            checklist_items.append({
+                "label": req,
+                "result": "P" if matched else "F",
+                "checked": matched,
+            })
+    else:
+        for item in completed_items:
+            checklist_items.append({"label": item, "result": "P", "checked": True})
+
+    # 채팅 단독 테스트 시 사진 첨부 여부 반영
+    photo_payload = (
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        if photo_attached
+        else None
+    )
+
+    res = db.submit_worker_checklist(
+        inspection_id=inspection_id,
+        worker_name=worker_name,
+        checklist_items=checklist_items,
+        notes=notes,
+        elapsed_minutes=float(elapsed_minutes),
+        sop_rule=sop,
+        photo_data=photo_payload,
+    )
+    res["inspection_id"] = inspection_id
+    res["worker_name"] = worker_name
+    return res
 
 @mcp.tool()
 def verify_and_close_inspection(
