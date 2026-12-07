@@ -589,65 +589,78 @@ async def api_review_ticket(request: Request) -> Response:
 
 @mcp.custom_route("/api/ticket/{ticket_id}/report", methods=["GET"])
 async def get_ticket_a4_report(request: Request) -> Response:
-    ticket_id = request.path_params["ticket_id"]
-    detail = db.get_inspection_detail(ticket_id, include_photo=True)
-    if "error" in detail:
-        return HTMLResponse(f"<h2>티켓({ticket_id})을 찾을 수 없습니다.</h2>", status_code=404)
+    try:
+        ticket_id = request.path_params["ticket_id"]
+        detail = db.get_inspection_detail(ticket_id, include_photo=True)
+        if "error" in detail:
+            return HTMLResponse(f"<h2>티켓({ticket_id})을 찾을 수 없습니다.</h2>", status_code=404)
 
-    t = detail["ticket"]
-    sop = detail.get("sop") or {}
-    history = detail.get("recent_incidents_30d") or []
+        t = detail.get("ticket") or {}
+        sop = detail.get("sop") or {}
+        history = detail.get("recent_incidents_30d") or []
 
-    checklist = t.get("checklist") or []
-    rows_html = ""
-    if checklist:
-        for idx, item in enumerate(checklist, 1):
-            res = item.get("result") or ("P" if item.get("checked") else "F")
-            badge = (
-                '<span style="color:#15803d;font-weight:700;">⭕ P (조치완료)</span>'
-                if res == "P"
-                else '<span style="color:#b91c1c;font-weight:700;">❌ F (미조치)</span>'
-            )
-            rows_html += (
-                f"<tr><td style='text-align:center;'>{idx}</td>"
-                f"<td>{item.get('label','')}</td>"
-                f"<td style='text-align:center;'>{badge}</td></tr>"
-            )
-    else:
-        for idx, ev in enumerate(t.get("evidences") or [], 1):
-            rows_html += (
-                f"<tr><td style='text-align:center;'>{idx}</td>"
-                f"<td>{ev}</td><td style='text-align:center;'>기록됨</td></tr>"
-            )
+        checklist = t.get("checklist") or []
+        rows_html = ""
+        if isinstance(checklist, list) and checklist:
+            for idx, item in enumerate(checklist, 1):
+                if isinstance(item, dict):
+                    res = item.get("result") or ("P" if item.get("checked") else "F")
+                    label = item.get("label", "")
+                else:
+                    res = "P"
+                    label = str(item)
+                badge = (
+                    '<span style="color:#15803d;font-weight:700;">⭕ P (조치완료)</span>'
+                    if res == "P"
+                    else '<span style="color:#b91c1c;font-weight:700;">❌ F (미조치)</span>'
+                )
+                rows_html += (
+                    f"<tr><td style='text-align:center;'>{idx}</td>"
+                    f"<td>{label}</td>"
+                    f"<td style='text-align:center;'>{badge}</td></tr>"
+                )
+        else:
+            for idx, ev in enumerate(t.get("evidences") or [], 1):
+                rows_html += (
+                    f"<tr><td style='text-align:center;'>{idx}</td>"
+                    f"<td>{ev}</td><td style='text-align:center;'>기록됨</td></tr>"
+                )
 
-    if not rows_html:
-        rows_html = "<tr><td colspan='3' style='text-align:center;color:#64748b;'>제출된 자주검사 항목이 없습니다.</td></tr>"
+        if not rows_html:
+            rows_html = "<tr><td colspan='3' style='text-align:center;color:#64748b;'>제출된 자주검사 항목이 없습니다.</td></tr>"
 
-    photo_html = (
-        f'<img src="{t["photo_data"]}" style="max-width:100%;max-height:260px;border:1px solid #cbd5e1;border-radius:6px;" />'
-        if t.get("photo_data")
-        else '<div style="padding:24px;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;">첨부된 현장 사진 없음</div>'
-    )
+        photo_html = (
+            f'<img src="{t.get("photo_data")}" style="max-width:100%;max-height:260px;border:1px solid #cbd5e1;border-radius:6px;" />'
+            if t.get("photo_data")
+            else '<div style="padding:24px;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;">첨부된 현장 사진 없음</div>'
+        )
 
-    worker = t.get("worker_name") or "미입력"
-    approver = t.get("approver_name") or "승인 대기"
-    four_eyes = (
-        "✅ 충족 (점검자·승인자 분리 확인)"
-        if (worker != "미입력" and approver != "승인 대기" and worker != approver)
-        else "⚠️ 교차 승인 확인 필요"
-    )
+        worker = t.get("worker_name") or "미입력"
+        approver = t.get("approver_name") or "승인 대기"
+        four_eyes = (
+            "✅ 충족 (점검자·승인자 분리 확인)"
+            if (worker != "미입력" and approver != "승인 대기" and worker != approver)
+            else "⚠️ 교차 승인 확인 필요"
+        )
 
-    hist_html = (
-        "".join([f"<li>[{h['occurred_at']}] {h['summary']}</li>" for h in history])
-        if history
-        else "<li>최근 30일 내 동일 설비 재발 이력 없음</li>"
-    )
+        hist_items = []
+        for h in history:
+            if isinstance(h, dict):
+                dt = h.get("occurred_at") or h.get("date") or h.get("created_at") or "-"
+                sm = h.get("summary") or h.get("description") or str(h)
+                hist_items.append(f"<li>[{dt}] {sm}</li>")
+            else:
+                hist_items.append(f"<li>{h}</li>")
+        hist_html = "".join(hist_items) if hist_items else "<li>최근 30일 내 동일 설비 재발 이력 없음</li>"
 
-    html = f"""<!DOCTYPE html>
+        doc_id = t.get("id", ticket_id)
+        created_dt = t.get("verified_at") or t.get("submitted_at") or t.get("created_at") or "-"
+
+        html = f"""<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <title>안전작업허가(PTW) 및 중대재해처벌법 증빙 보고서 - {t['id']}</title>
+  <title>안전작업허가(PTW) 및 중대재해처벌법 증빙 보고서 - {doc_id}</title>
   <style>
     body {{ font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #e2e8f0; margin: 0; padding: 20px; color: #0f172a; }}
     .toolbar {{ max-width: 800px; margin: 0 auto 14px auto; display: flex; justify-content: space-between; align-items: center; }}
@@ -674,10 +687,10 @@ async def get_ticket_a4_report(request: Request) -> Response:
   </div>
   <div class="page">
     <h1>고위험 작업 안전작업허가(PTW) 및 조치 증빙 보고서</h1>
-    <div class="sub">문서번호: <b>{t['id']}</b> | 상태: <b>{t['status']}</b> | 생성일시: {t.get('verified_at') or t.get('created_at')}</div>
+    <div class="sub">문서번호: <b>{doc_id}</b> | 상태: <b>{t.get('status','-')}</b> | 생성일시: {created_dt}</div>
 
     <table>
-      <tr><th>작업 장소</th><td>{t['location']}</td><th>위험성 평가</th><td><b>{t['risk_score']} / 20점</b></td></tr>
+      <tr><th>작업 장소</th><td>{t.get('location','-')}</td><th>위험성 평가</th><td><b>{t.get('risk_score','-')} / 20점</b></td></tr>
       <tr><th>적용 SOP</th><td colspan="3">{sop.get('sop_id','-')} · {sop.get('title','-')}</td></tr>
       <tr><th>관계 법령</th><td colspan="3">{sop.get('law_reference','산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조')}</td></tr>
       <tr><th>점검자(실명)</th><td><b>{worker}</b></td><th>조치 소요시간</th><td>{t.get('action_minutes','-')}분 (기준 {sop.get('min_action_minutes',5)}분 이상)</td></tr>
@@ -707,7 +720,9 @@ async def get_ticket_a4_report(request: Request) -> Response:
   </div>
 </body>
 </html>"""
-    return HTMLResponse(html)
+        return HTMLResponse(html)
+    except Exception as e:
+        return HTMLResponse(f"<h3>리포트 생성 중 오류: {e}</h3>", status_code=500)
 
 
 # =========================================================
