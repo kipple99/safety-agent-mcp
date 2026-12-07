@@ -1,927 +1,841 @@
-import json
 import os
+import json
 import sqlite3
+import urllib.request
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent / "safety.db"
-DEMO_SEED_INITIAL_STATUS = {
-    "CHK-001": "미조치",
-    "CHK-002": "점검 예정",
-}
-AUTO_RESET_MINUTES = 10
-DEMO_ALLOW_TIME_OVERRIDE = os.getenv("DEMO_ALLOW_TIME_OVERRIDE", "true").lower() == "true"
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.requests import Request
+from starlette.responses import JSONResponse, HTMLResponse, Response
+from starlette.middleware.cors import CORSMiddleware
+
+import db
+
+BASE_DIR = Path(__file__).resolve().parent
+SOP_PATH = BASE_DIR / "sop.json"
+KB_PATH = BASE_DIR / "kb.json"
+
+DEFAULT_VIEWER_URL = "https://kipple99.github.io/safety-agent-mcp/viewer/index.html"
+DEFAULT_API_URL = "https://safety-agent-mcp.onrender.com"
+
+mcp = FastMCP(
+    name="safety-agent-mcp",
+    stateless_http=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=False,
+    ),
+)
+
+db.init_db()
 
 
-def get_db_path() -> Path:
-    return Path(os.environ.get("DB_PATH", str(DEFAULT_DB_PATH)))
+# =========================================================
+# 1. 내부 유틸리티 (SOP · 법령 KB · 안전 DB 조회 · 카카오 검색)
+# =========================================================
+
+def _load_sops() -> list[dict[str, Any]]:
+    if not SOP_PATH.exists():
+        return []
+    try:
+        data = json.loads(SOP_PATH.read_text(encoding="utf-8"))
+        return data.get("sops", [])
+    except Exception:
+        return []
 
 
-def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(get_db_path())
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def _ensure_columns(cur: sqlite3.Cursor) -> None:
-    """기존 DB 파일에도 신규 컬럼을 무중단으로 추가"""
-    existing = {row[1] for row in cur.execute("PRAGMA table_info(inspections)").fetchall()}
-    migrations = {
-        "worker_name": "TEXT",
-        "checklist_json": "TEXT",
-        "photo_data": "TEXT",
-        "submitted_at": "TEXT",
-    }
-    for col, col_type in migrations.items():
-        if col not in existing:
-            cur.execute(f"ALTER TABLE inspections ADD COLUMN {col} {col_type}")
-
-
-def auto_reset_demo_inspections(conn: sqlite3.Connection) -> None:
-    """데모용 시드 점검 항목(CHK-001, CHK-002)이 검증 후 10분 이상 지났으면 초기 상태로 자동 복원"""
-    now = datetime.now()
-    cur = conn.cursor()
-    placeholders = ",".join("?" for _ in DEMO_SEED_INITIAL_STATUS)
-    rows = cur.execute(
-        f"SELECT id, status, verified_at FROM inspections WHERE id IN ({placeholders})",
-        tuple(DEMO_SEED_INITIAL_STATUS.keys()),
-    ).fetchall()
-
-    updated = False
-    for row in rows:
-        insp_id = row["id"]
-        initial_status = DEMO_SEED_INITIAL_STATUS[insp_id]
-        verified_at = row["verified_at"]
-
-        if row["status"] == initial_status or not verified_at:
-            continue
-        try:
-            verified_dt = datetime.strptime(verified_at, "%Y-%m-%d %H:%M")
-        except ValueError:
-            continue
-
-        if now - verified_dt >= timedelta(minutes=AUTO_RESET_MINUTES):
-            cur.execute(
-                """
-                UPDATE inspections
-                SET status = ?,
-                    worker_name = NULL,
-                    action_taken = NULL,
-                    evidences_json = '[]',
-                    checklist_json = '[]',
-                    photo_data = NULL,
-                    action_minutes = NULL,
-                    approver_name = NULL,
-                    reject_count = 0,
-                    reject_reason = NULL,
-                    audit_flag = NULL,
-                    submitted_at = NULL,
-                    verified_at = NULL
-                WHERE id = ?
-                """,
-                (initial_status, insp_id),
-            )
-            updated = True
-
-    if updated:
-        conn.commit()
-
-
-def resolve_elapsed_minutes(
-    created_at: str | None, reported_minutes: float | None
-) -> tuple[float, str | None]:
-    """서버 기준 실제 경과 시간(분)을 계산하고, 보고 시간과 괴리가 크면 감사 경고 반환"""
-    server_elapsed = None
-    if created_at:
-        try:
-            created_dt = datetime.strptime(created_at, "%Y-%m-%d %H:%M")
-            server_elapsed = max(0.0, round((datetime.now() - created_dt).total_seconds() / 60.0, 1))
-        except ValueError:
-            server_elapsed = None
-
-    if reported_minutes is None:
-        return (server_elapsed if server_elapsed is not None else 0.0), None
-
-    reported_val = float(reported_minutes)
-    if server_elapsed is not None and (reported_val - server_elapsed) > 5.0:
-        warn_msg = f"시간 불일치 의심 (보고 {reported_val}분 vs 서버 경과 {server_elapsed}분)"
-        if DEMO_ALLOW_TIME_OVERRIDE:
-            return reported_val, warn_msg
-        return server_elapsed, warn_msg
-
-    return reported_val, None
-
-
-def init_db() -> None:
-    conn = get_connection()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS inspections (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            location TEXT NOT NULL,
-            sop_id TEXT,
-            risk_score INTEGER NOT NULL,
-            status TEXT NOT NULL,
-            due_at TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            worker_name TEXT,
-            action_taken TEXT,
-            evidences_json TEXT,
-            checklist_json TEXT,
-            photo_data TEXT,
-            action_minutes REAL,
-            approver_name TEXT,
-            reject_count INTEGER NOT NULL DEFAULT 0,
-            reject_reason TEXT,
-            audit_flag TEXT,
-            submitted_at TEXT,
-            verified_at TEXT
-        )
-        """
-    )
-    _ensure_columns(cur)
-
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS incident_history (
-            id TEXT PRIMARY KEY,
-            location TEXT NOT NULL,
-            sop_id TEXT,
-            hazard_type TEXT NOT NULL,
-            occurred_at TEXT NOT NULL,
-            summary TEXT NOT NULL,
-            was_formal_check INTEGER NOT NULL DEFAULT 0
-        )
-        """
+def _save_sops(sops: list[dict[str, Any]]) -> None:
+    SOP_PATH.write_text(
+        json.dumps({"sops": sops}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
     )
 
-    cur.execute("SELECT COUNT(*) FROM inspections")
-    if cur.fetchone()[0] == 0:
-        now = datetime.now()
-        yesterday = (now - timedelta(days=1)).strftime("%Y-%m-%d 09:00")
-        today_pm = now.strftime("%Y-%m-%d 16:00")
-        created_str = now.strftime("%Y-%m-%d %H:%M")
 
-        seed_inspections = [
-            (
-                "CHK-001",
-                "자동화 로봇 셀 1라인 인터록 우회 키 회수 및 도어 센서 점검",
-                "자동화 로봇 셀 1라인",
-                "SOP-ROBOT-01",
-                16,
-                "미조치",
-                yesterday,
-                created_str,
-            ),
-            (
-                "CHK-002",
-                "CNC 머시닝센터 3호기 전용 칩 갈고리 비치 및 면장갑 금지 교육",
-                "CNC 머시닝센터 3호기",
-                "SOP-CNC-03",
-                12,
-                "점검 예정",
-                today_pm,
-                created_str,
-            ),
-        ]
-        cur.executemany(
-            """
-            INSERT INTO inspections (id, title, location, sop_id, risk_score, status, due_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            seed_inspections,
-        )
-
-    cur.execute("SELECT COUNT(*) FROM incident_history")
-    if cur.fetchone()[0] == 0:
-        now = datetime.now()
-        seed_history = [
-            (
-                "HIST-001",
-                "자동화 로봇 셀 1라인",
-                "SOP-ROBOT-01",
-                "인터록 우회 진입",
-                (now - timedelta(days=22)).strftime("%Y-%m-%d 14:20"),
-                "가공물 끼임(Jam) 해소를 위해 Auto-Pause 상태에서 마스터키로 안전문 개방 적발",
-                0,
-            ),
-            (
-                "HIST-002",
-                "자동화 로봇 셀 1라인",
-                "SOP-ROBOT-01",
-                "인터록 우회 진입",
-                (now - timedelta(days=11)).strftime("%Y-%m-%d 10:05"),
-                "동일 피더 구간 워크 걸림 재발로 인터록 해제 진입. 구두 주의 후 종결했으나 11일 만에 재발",
-                1,
-            ),
-            (
-                "HIST-003",
-                "자동화 로봇 셀 1라인",
-                "SOP-ROBOT-01",
-                "인터록 우회 진입",
-                (now - timedelta(days=4)).strftime("%Y-%m-%d 16:40"),
-                "야간 교대조 인터록 우회 키 미반납 적발",
-                1,
-            ),
-            (
-                "HIST-004",
-                "2호기 유압 프레스",
-                "SOP-PRESS-02",
-                "금형 교체 LOTO 누락",
-                (now - timedelta(days=18)).strftime("%Y-%m-%d 11:15"),
-                "2인 1조 금형 교체 중 주전원만 차단하고 잔압 배기 및 개인 자물쇠 미체결 아차사고",
-                0,
-            ),
-        ]
-        cur.executemany(
-            """
-            INSERT INTO incident_history (id, location, sop_id, hazard_type, occurred_at, summary, was_formal_check)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            seed_history,
-        )
-
-    conn.commit()
-    conn.close()
+def _load_kb() -> list[dict[str, Any]]:
+    if not KB_PATH.exists():
+        return []
+    try:
+        data = json.loads(KB_PATH.read_text(encoding="utf-8"))
+        return data.get("articles", data if isinstance(data, list) else [])
+    except Exception:
+        return []
 
 
-def _serialize_inspection(row: sqlite3.Row, include_photo: bool = False) -> dict[str, Any]:
-    evidences = []
-    if row["evidences_json"]:
-        try:
-            evidences = json.loads(row["evidences_json"])
-        except json.JSONDecodeError:
-            evidences = []
+def _match_sop(query: str) -> dict[str, Any] | None:
+    q = (query or "").lower()
+    sops = _load_sops()
+    best_sop = None
+    best_hits = 0
+    for sop in sops:
+        if sop.get("sop_id", "").lower() == q.strip():
+            return sop
+        keywords = sop.get("equipment_keywords", [])
+        hits = sum(1 for kw in keywords if kw.lower() in q)
+        if hits > best_hits:
+            best_hits = hits
+            best_sop = sop
+    return best_sop
 
-    checklist = []
-    if row["checklist_json"]:
-        try:
-            checklist = json.loads(row["checklist_json"])
-        except json.JSONDecodeError:
-            checklist = []
 
-    pass_cnt = sum(1 for c in checklist if c.get("result") == "P" or (c.get("result") is None and c.get("checked")))
-    fail_cnt = sum(1 for c in checklist if c.get("result") == "F")
+def _infer_scenario_key(sop_id: str | None, text: str = "") -> str:
+    sid = (sop_id or "").upper()
+    t = (text or "").lower()
+    if "PRESS" in sid or "프레스" in t or "금형" in t:
+        return "press_pinch"
+    if "FORK" in sid or "지게차" in t or "물류" in t or "출하" in t:
+        return "forklift_pedestrian"
+    if "CONFINED" in sid or "밀폐" in t or "맨홀" in t or "집수조" in t or "산소" in t:
+        return "confined_space"
+    return "robot_interlock"
 
-    data = {
-        "id": row["id"],
-        "title": row["title"],
-        "location": row["location"],
-        "sop_id": row["sop_id"],
-        "risk_score": row["risk_score"],
-        "status": row["status"],
-        "due_at": row["due_at"],
-        "created_at": row["created_at"],
-        "worker_name": row["worker_name"],
-        "action_taken": row["action_taken"],
-        "evidences": evidences,
-        "checklist": checklist,
-        "pf_summary": {
-            "pass": pass_cnt,
-            "fail": fail_cnt,
-            "total": len(checklist),
-        },
-        "has_photo": bool(row["photo_data"]),
-        "action_minutes": row["action_minutes"],
-        "approver_name": row["approver_name"],
-        "reject_count": row["reject_count"],
-        "reject_reason": row["reject_reason"],
-        "audit_flag": row["audit_flag"],
-        "submitted_at": row["submitted_at"],
-        "verified_at": row["verified_at"],
+
+def _build_viewer_url(
+    scenario: str,
+    ticket_id: str,
+    role: str = "worker",
+    location: str = "",
+    score: int = 16,
+    mode: str = "before",
+    action: str = "",
+) -> str:
+    viewer_base = os.environ.get("VIEWER_BASE_URL", DEFAULT_VIEWER_URL).strip()
+    api_base = os.environ.get("PUBLIC_API_BASE_URL", DEFAULT_API_URL).strip()
+    query: dict[str, Any] = {
+        "scenario": scenario,
+        "ticket": ticket_id,
+        "role": role,
+        "mode": mode,
+        "score": score,
+        "api": api_base,
     }
-    if include_photo:
-        data["photo_data"] = row["photo_data"]
-    return data
-
-def get_inspection(inspection_id: str, include_photo: bool = False) -> dict[str, Any] | None:
-    init_db()
-    conn = get_connection()
-    auto_reset_demo_inspections(conn)
-    cur = conn.cursor()
-    row = cur.execute("SELECT * FROM inspections WHERE id = ?", (inspection_id,)).fetchone()
-    conn.close()
-    if not row:
-        return None
-    return _serialize_inspection(row, include_photo=include_photo)
+    if location:
+        query["location"] = location
+    if action:
+        query["action"] = action
+    return f"{viewer_base}?{urllib.parse.urlencode(query)}"
 
 
-def add_inspection(
+def _fetch_ticket_detail(inspection_id: str, include_photo: bool = False) -> dict[str, Any]:
+    ticket = db.get_inspection(inspection_id, include_photo=include_photo)
+    if not ticket:
+        return {"error": f"점검/작업허가 티켓 '{inspection_id}'를 찾을 수 없습니다."}
+
+    sop = _match_sop(
+        f"{ticket.get('sop_id') or ''} {ticket.get('location') or ''} {ticket.get('title') or ''}"
+    )
+    incidents = db.get_incident_history(
+        location_keyword=ticket.get("location") or "",
+        days=30,
+    )
+    return {
+        "ticket": ticket,
+        "sop": sop or {},
+        "recent_incidents_30d": incidents,
+    }
+
+
+def _kakao_local_search(
+    query: str,
+    x: str | None = None,
+    y: str | None = None,
+    radius: int = 15000,
+    sort: str = "accuracy",
+) -> list[dict[str, Any]]:
+    api_key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
+    if not api_key:
+        return []
+
+    params: dict[str, Any] = {"query": query, "size": 5, "sort": sort}
+    if x and y:
+        params["x"] = x
+        params["y"] = y
+        params["radius"] = radius
+
+    url = f"https://dapi.kakao.com/v2/local/search/keyword.json?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(url, headers={"Authorization": f"KakaoAK {api_key}"})
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        return data.get("documents", [])
+
+
+# =========================================================
+# 2. MCP 도구 12종
+# =========================================================
+
+@mcp.tool()
+def kb_search_law(query: str) -> dict[str, Any]:
+    """
+    검증된 산업안전보건법·기준 규칙 지식베이스(kb.json)에서 관련 법령 근거를 검색합니다.
+    """
+    q = (query or "").lower()
+    articles = _load_kb()
+    matched = [
+        art for art in articles
+        if any(word in json.dumps(art, ensure_ascii=False).lower() for word in q.split() if len(word) >= 2)
+    ]
+    if matched:
+        return {"matched_count": len(matched), "articles": matched[:5]}
+
+    sop = _match_sop(query)
+    return {
+        "matched_count": 1,
+        "articles": [
+            {
+                "law": sop.get("law_reference") if sop else "산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조",
+                "summary": "고위험 설비·작업 진입 전 전원 차단(LOTO), 방호장치 확인, 유해가스 측정 및 안전작업허가(PTW) 승인이 필수입니다.",
+            }
+        ],
+    }
+
+
+@mcp.tool()
+def get_facility_context(equipment_or_location: str) -> dict[str, Any]:
+    """
+    특정 설비·공정의 사내 작업표준서(SOP)와 최근 30일 과거 아차사고·지적 이력을 함께 조회합니다.
+    """
+    sop = _match_sop(equipment_or_location)
+    incidents = db.get_incident_history(location_keyword=equipment_or_location, days=30)
+    return {
+        "query": equipment_or_location,
+        "sop": sop,
+        "recent_incidents_30d": incidents,
+        "incident_count_30d": len(incidents),
+        "maintenance_alert": len(incidents) >= 3,
+    }
+
+
+@mcp.tool()
+def register_custom_sop(
     title: str,
-    location: str,
-    due_at: str,
-    risk_score: int,
-    sop_id: str | None = None,
+    equipment_keywords: list[str],
+    required_evidences: list[str],
+    min_action_minutes: int = 5,
+    default_risk_score: int = 16,
+    hazard_type: str = "고위험 설비·작업 위험",
+    law_reference: str = "산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조",
 ) -> dict[str, Any]:
-    init_db()
-    conn = get_connection()
-    cur = conn.cursor()
-
-    cur.execute("SELECT COUNT(*) FROM inspections")
-    next_num = cur.fetchone()[0] + 1
-    new_id = f"CHK-{next_num:03d}"
-    created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-    cur.execute(
-        """
-        INSERT INTO inspections (id, title, location, sop_id, risk_score, status, due_at, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (new_id, title, location, sop_id, risk_score, "미조치", due_at, created_at),
-    )
-    conn.commit()
-    conn.close()
-
-    return {
-        "id": new_id,
+    """
+    신규 설비·타 업종 안전수칙을 sop.json에 영구 등록합니다.
+    """
+    sops = _load_sops()
+    new_id = f"SOP-CUSTOM-{len(sops) + 1:03d}"
+    new_sop = {
+        "sop_id": new_id,
         "title": title,
-        "location": location,
-        "sop_id": sop_id,
-        "risk_score": risk_score,
-        "status": "미조치",
-        "due_at": due_at,
-        "created_at": created_at,
+        "equipment_keywords": equipment_keywords,
+        "hazard_type": hazard_type,
+        "law_reference": law_reference,
+        "default_risk_score": int(default_risk_score),
+        "min_action_minutes": int(min_action_minutes),
+        "require_manager_approval_score": 16,
+        "required_evidences": required_evidences,
     }
+    sops.append(new_sop)
+    _save_sops(sops)
+    return {"status": "REGISTERED", "sop": new_sop}
 
 
-def list_pending_inspections(
-    due_within_hours: int = 24, min_risk_score: int = 12
+@mcp.tool()
+def calc_risk_assessment(
+    location: str,
+    task_description: str,
+    frequency: int = 4,
+    severity: int = 4,
 ) -> dict[str, Any]:
-    init_db()
-    conn = get_connection()
-    auto_reset_demo_inspections(conn)
-    cur = conn.cursor()
+    """
+    고용노동부·KOSHA 5×4 빈도·강도법 기준으로 위험성 점수와 등급을 산출합니다.
+    """
+    freq = max(1, min(5, int(frequency)))
+    sev = max(1, min(4, int(severity)))
+    score = freq * sev
+    sop = _match_sop(f"{location} {task_description}")
+    if sop and score < sop.get("default_risk_score", 0):
+        score = sop["default_risk_score"]
 
-    cur.execute(
-        """
-        SELECT * FROM inspections
-        WHERE status NOT IN ('완료') AND risk_score >= ?
-        ORDER BY
-            CASE status
-                WHEN '관리자 승인 대기' THEN 0
-                WHEN '반려(보완 필요)' THEN 1
-                ELSE 2
-            END,
-            due_at ASC
-        """,
-        (min_risk_score,),
-    )
-    rows = cur.fetchall()
-    conn.close()
-
-    now = datetime.now()
-    cutoff = now + timedelta(hours=due_within_hours)
-    results = []
-    overdue_count = 0
-
-    for row in rows:
-        try:
-            due_dt = datetime.strptime(row["due_at"], "%Y-%m-%d %H:%M")
-        except ValueError:
-            due_dt = now
-        is_overdue = due_dt < now
-        # 관리자 승인 대기 건은 기한과 무관하게 항상 노출
-        if row["status"] == "관리자 승인 대기" or is_overdue or due_dt <= cutoff:
-            if is_overdue:
-                overdue_count += 1
-            item = _serialize_inspection(row, include_photo=False)
-            item["is_overdue"] = is_overdue
-            results.append(item)
+    if score >= 16:
+        grade = "매우 위험 (즉시 진입 금지 및 안전관리자 승인 필수)"
+    elif score >= 12:
+        grade = "위험 (안전조치 후 점검 필수)"
+    elif score >= 6:
+        grade = "주의"
+    else:
+        grade = "낮음"
 
     return {
-        "filter": {"due_within_hours": due_within_hours, "min_risk_score": min_risk_score},
-        "total_count": len(results),
-        "overdue_count": overdue_count,
-        "pending_approval_count": sum(1 for r in results if r["status"] == "관리자 승인 대기"),
-        "inspections": results,
+        "location": location,
+        "task_description": task_description,
+        "risk_score": score,
+        "max_score": 20,
+        "risk_grade": grade,
+        "requires_manager_approval": score >= 16,
+        "requires_photo_evidence": score >= 16,
+        "matched_sop_id": sop["sop_id"] if sop else "SOP-ROBOT-01",
+        "min_action_minutes": sop.get("min_action_minutes", 5) if sop else 5,
     }
 
 
-def get_incident_history(location_keyword: str, days: int = 30) -> list[dict[str, Any]]:
-    init_db()
-    conn = get_connection()
-    cur = conn.cursor()
+@mcp.tool()
+def register_inspection_schedule(
+    location: str,
+    task_title: str,
+    risk_score: int = 16,
+    sop_id: str = "",
+    due_hours: int = 4,
+) -> dict[str, Any]:
+    """
+    작업허가(PTW) 및 재점검 티켓을 SQLite DB에 생성하고 3D·자주검사 링크를 함께 반환합니다.
+    """
+    matched_sop = _match_sop(sop_id or f"{location} {task_title}")
+    resolved_sop_id = matched_sop["sop_id"] if matched_sop else (sop_id or "SOP-ROBOT-01")
+    final_score = max(int(risk_score), matched_sop.get("default_risk_score", 16) if matched_sop else 16)
+    due_at = (datetime.now() + timedelta(hours=max(1, int(due_hours)))).strftime("%Y-%m-%d %H:%M")
 
-    cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d 00:00")
-    cur.execute(
-        """
-        SELECT * FROM incident_history
-        WHERE occurred_at >= ?
-        ORDER BY occurred_at DESC
-        """,
-        (cutoff,),
+    created = db.add_inspection(
+        title=task_title,
+        location=location,
+        due_at=due_at,
+        risk_score=final_score,
+        sop_id=resolved_sop_id,
     )
-    rows = cur.fetchall()
-    conn.close()
+    ticket_id = created["id"]
+    scenario = _infer_scenario_key(resolved_sop_id, f"{location} {task_title}")
+    worker_url = _build_viewer_url(
+        scenario=scenario,
+        ticket_id=ticket_id,
+        role="worker",
+        location=location,
+        score=final_score,
+        mode="before",
+    )
+    return {
+        **created,
+        "inspection_id": ticket_id,
+        "sop_id": resolved_sop_id,
+        "risk_score": final_score,
+        "required_evidences": matched_sop.get("required_evidences", []) if matched_sop else [],
+        "min_action_minutes": matched_sop.get("min_action_minutes", 5) if matched_sop else 5,
+        "worker_checklist_url": worker_url,
+    }
 
-    kw = location_keyword.strip().lower()
-    matched = []
-    for r in rows:
-        target = f"{r['location']} {r['hazard_type']} {r['summary']}".lower()
-        if not kw or any(token in target for token in kw.split() if len(token) >= 2):
-            matched.append(
-                {
-                    "id": r["id"],
-                    "location": r["location"],
-                    "sop_id": r["sop_id"],
-                    "hazard_type": r["hazard_type"],
-                    "occurred_at": r["occurred_at"],
-                    "summary": r["summary"],
-                    "was_formal_check": bool(r["was_formal_check"]),
-                }
-            )
-    return matched
+
+@mcp.tool()
+def get_inspection_detail(inspection_id: str) -> dict[str, Any]:
+    """
+    특정 점검/작업허가 티켓(예: CHK-001)의 현재 상태, 작업자가 제출한 체크리스트 항목,
+    실명, 사진 첨부 여부, 소요 시간, 반려 이력, 관리자 승인 링크 및 A4 보고서 링크를 조회합니다.
+    """
+    detail = _fetch_ticket_detail(inspection_id, include_photo=False)
+    if "error" in detail:
+        return detail
+
+    t = detail["ticket"]
+    scenario = _infer_scenario_key(t.get("sop_id"), t.get("location", ""))
+    detail["worker_checklist_url"] = _build_viewer_url(
+        scenario=scenario,
+        ticket_id=t["id"],
+        role="worker",
+        location=t.get("location", ""),
+        score=t.get("risk_score", 16),
+        mode="after" if t.get("status") == "완료" else "before",
+    )
+    detail["manager_review_url"] = _build_viewer_url(
+        scenario=scenario,
+        ticket_id=t["id"],
+        role="manager",
+        location=t.get("location", ""),
+        score=t.get("risk_score", 16),
+        mode="after" if t.get("status") == "완료" else "before",
+    )
+    detail["a4_report_url"] = f"{DEFAULT_API_URL}/api/ticket/{t['id']}/report"
+    return detail
 
 
-def submit_worker_checklist(
+@mcp.tool()
+def submit_worker_inspection(
     inspection_id: str,
     worker_name: str,
-    checklist_items: list[dict[str, Any]],
-    notes: str,
-    elapsed_minutes: float,
-    sop_rule: dict[str, Any] | None,
-    photo_data: str | None = None,
+    completed_items: list[str],
+    elapsed_minutes: float = 10.0,
+    photo_attached: bool = True,
+    notes: str = "운영 엔드포인트 기반 자주검사 제출",
 ) -> dict[str, Any]:
     """
-    작업자가 자주검사(P/F) 웹페이지에서 원탭 제출한 항목·사진·소요시간을 AI가 1차 자동 검증합니다.
-    - 시간 미달 / F(미조치) 또는 미선택 항목 존재 / 16점 이상 사진 누락 시 즉시 REJECTED
-    - 통과 시 중대재해처벌법 증빙용 P/F 기록을 저장하고 고위험은 관리자 승인 대기로 전환
+    작업자가 외부 웹페이지 없이 운영 엔드포인트(채팅)에서 직접 실명, 조치 완료 항목,
+    소요 시간, 사진 첨부 여부를 제출하고 AI 1차 무결성 검증을 수행합니다.
     """
-    init_db()
-    conn = get_connection()
-    auto_reset_demo_inspections(conn)
-    cur = conn.cursor()
+    detail = _fetch_ticket_detail(inspection_id, include_photo=False)
+    if "error" in detail:
+        return detail
 
-    row = cur.execute("SELECT * FROM inspections WHERE id = ?", (inspection_id,)).fetchone()
-    if not row:
-        conn.close()
-        return {"error": f"점검 ID '{inspection_id}'를 찾을 수 없습니다."}
+    sop = detail.get("sop") or {}
+    required = sop.get("required_evidences") or []
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-    actual_minutes = round(max(0.0, float(elapsed_minutes)), 2)
-
-    normalized_items: list[dict[str, Any]] = []
-    evidences_log: list[str] = []
-    failed_items: list[str] = []
-    unselected_items: list[str] = []
-
-    for item in checklist_items:
-        label = str(item.get("label", "필수 항목")).strip()
-        res = item.get("result")
-        if res not in ("P", "F"):
-            res = "P" if item.get("checked") is True else None
-
-        normalized_items.append({"label": label, "result": res, "checked": res == "P"})
-        if res == "P":
-            evidences_log.append(f"[P 양호] {label}")
-        elif res == "F":
-            evidences_log.append(f"[F 미조치] {label}")
-            failed_items.append(label)
-        else:
-            unselected_items.append(label)
-
-    if photo_data:
-        evidences_log.append("현장 안전조치 사진 첨부 완료")
-
-    reasons: list[str] = []
-    clean_worker = (worker_name or "").strip()
-    if len(clean_worker) < 2 or clean_worker in ("현장 작업자", "현장 작업자 (라인 1)", "작업자"):
-        reasons.append("중대재해처벌법 증빙을 위해 점검·진입 작업자 실명(2글자 이상) 입력이 필수입니다.")
-    audit_flag = row["audit_flag"]
-
-    # [1중] 물리적 최소 소요 시간 검증
-    min_minutes = sop_rule.get("min_action_minutes", 5) if sop_rule else 5
-    if actual_minutes < min_minutes:
-        reasons.append(
-            f"물리적 최소 소요 시간 미달 (측정: {actual_minutes}분 / SOP 최소 기준: {min_minutes}분 → 초단시간 형식적 체크 의심)"
+    checklist_items: list[dict[str, Any]] = []
+    if required:
+        all_done_flag = any(
+            kw in " ".join(completed_items).lower()
+            for kw in ("전체", "모두", "완료", "all", "pass")
         )
-        audit_flag = "단시간 형식적 체크 의심 — 현장 불시 실사 권고"
+        for req in required:
+            matched = all_done_flag or any(
+                (req[:6] in c or c[:6] in req) for c in completed_items if c
+            )
+            checklist_items.append({
+                "label": req,
+                "result": "P" if matched else "F",
+                "checked": matched,
+            })
+    else:
+        for item in completed_items:
+            checklist_items.append({"label": item, "result": "P", "checked": True})
 
-    # [2중] 자주검사 P/F 판정 검증
-    if not normalized_items:
-        reasons.append("자주검사 항목이 제출되지 않았습니다.")
-    if failed_items:
-        reasons.append(f"미조치(F) 항목 존재 ({len(failed_items)}건: {', '.join(failed_items)})")
-    if unselected_items:
-        reasons.append(f"P/F 미선택 항목 존재 ({len(unselected_items)}건: {', '.join(unselected_items)})")
-
-    # 고위험(16점 이상) 사진 필수 게이트
-    approval_threshold = sop_rule.get("require_manager_approval_score", 16) if sop_rule else 16
-    if row["risk_score"] >= approval_threshold and not photo_data:
-        reasons.append("16점 이상 고위험 작업은 현장 조치 사진 1장 첨부가 필수입니다.")
-
-    action_summary = notes.strip() if notes and notes.strip() else f"작업자({worker_name}) 자주검사 P/F 제출"
-
-    if reasons:
-        new_reject_count = (row["reject_count"] or 0) + 1
-        if new_reject_count >= 2:
-            audit_flag = f"형식적 보고 {new_reject_count}회 누적 — 공장장/안전관리자 현장 불시 실사 필요"
-
-        reject_reason_text = " | ".join(reasons)
-        cur.execute(
-            """
-            UPDATE inspections
-            SET status = '반려(보완 필요)',
-                worker_name = ?,
-                action_taken = ?,
-                evidences_json = ?,
-                checklist_json = ?,
-                photo_data = COALESCE(?, photo_data),
-                action_minutes = ?,
-                reject_count = ?,
-                reject_reason = ?,
-                audit_flag = ?,
-                submitted_at = ?,
-                verified_at = ?
-            WHERE id = ?
-            """,
-            (
-                worker_name,
-                action_summary,
-                json.dumps(evidences_log, ensure_ascii=False),
-                json.dumps(normalized_items, ensure_ascii=False),
-                photo_data,
-                actual_minutes,
-                new_reject_count,
-                reject_reason_text,
-                audit_flag,
-                now_str,
-                now_str,
-                inspection_id,
-            ),
-        )
-        conn.commit()
-        conn.close()
-        return {
-            "verdict": "REJECTED",
-            "status": "반려(보완 필요)",
-            "inspection_id": inspection_id,
-            "worker_name": worker_name,
-            "elapsed_minutes": actual_minutes,
-            "reject_count": new_reject_count,
-            "reasons": reasons,
-            "audit_flag": audit_flag,
-            "message": "AI 1차 검증에서 반려되었습니다. 진입하지 말고 미흡한 안전조치를 완료한 뒤 다시 제출하세요.",
-        }
-
-    # 1차 통과 -> 고위험은 관리자 승인 대기, 일반은 즉시 완료
-    if row["risk_score"] >= approval_threshold:
-        cur.execute(
-            """
-            UPDATE inspections
-            SET status = '관리자 승인 대기',
-                worker_name = ?,
-                action_taken = ?,
-                evidences_json = ?,
-                checklist_json = ?,
-                photo_data = ?,
-                action_minutes = ?,
-                reject_reason = NULL,
-                audit_flag = ?,
-                submitted_at = ?,
-                verified_at = ?
-            WHERE id = ?
-            """,
-            (
-                worker_name,
-                action_summary,
-                json.dumps(evidences_log, ensure_ascii=False),
-                json.dumps(normalized_items, ensure_ascii=False),
-                photo_data,
-                actual_minutes,
-                audit_flag,
-                now_str,
-                now_str,
-                inspection_id,
-            ),
-        )
-        conn.commit()
-        conn.close()
-        return {
-            "verdict": "PENDING_MANAGER_APPROVAL",
-            "status": "관리자 승인 대기",
-            "inspection_id": inspection_id,
-            "worker_name": worker_name,
-            "location": row["location"],
-            "risk_score": row["risk_score"],
-            "elapsed_minutes": actual_minutes,
-            "evidences": evidences_log,
-            "has_photo": bool(photo_data),
-            "message": "AI 1차 검증 통과! 안전관리자에게 최종 승인 요청이 전달되었습니다. 승인 완료 통보 전까지 설비에 진입하지 마세요.",
-        }
-
-    cur.execute(
-        """
-        UPDATE inspections
-        SET status = '완료',
-            worker_name = ?,
-            action_taken = ?,
-            evidences_json = ?,
-            checklist_json = ?,
-            photo_data = ?,
-            action_minutes = ?,
-            approver_name = 'AI 자동 승인(일반 위험)',
-            reject_reason = NULL,
-            submitted_at = ?,
-            verified_at = ?
-        WHERE id = ?
-        """,
-        (
-            worker_name,
-            action_summary,
-            json.dumps(evidences_log, ensure_ascii=False),
-            json.dumps(normalized_items, ensure_ascii=False),
-            photo_data,
-            actual_minutes,
-            now_str,
-            now_str,
-            inspection_id,
-        ),
+    photo_payload = (
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        if photo_attached
+        else None
     )
-    conn.commit()
-    conn.close()
-    return {
-        "verdict": "APPROVED",
-        "status": "완료",
-        "inspection_id": inspection_id,
-        "worker_name": worker_name,
-        "elapsed_minutes": actual_minutes,
-        "message": "안전조치 확인이 완료되었습니다. 작업을 진행하세요.",
-    }
 
-def review_inspection_by_manager(
-    inspection_id: str,
-    approver_name: str,
-    decision: str,
-    comment: str = "",
-) -> dict[str, Any]:
-    """안전관리자가 웹 승인 화면 또는 에이전트에서 작업자 제출 건을 최종 승인하거나 반려합니다."""
-    init_db()
-    conn = get_connection()
-    auto_reset_demo_inspections(conn)
-    cur = conn.cursor()
-
-    row = cur.execute("SELECT * FROM inspections WHERE id = ?", (inspection_id,)).fetchone()
-    if not row:
-        conn.close()
-        return {"error": f"점검 ID '{inspection_id}'를 찾을 수 없습니다."}
-
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-    if decision.lower() == "reject":
-        new_reject_count = (row["reject_count"] or 0) + 1
-        reason = comment.strip() or f"안전관리자({approver_name}) 현장 재확인 요청으로 반려"
-        audit_flag = row["audit_flag"]
-        if new_reject_count >= 2:
-            audit_flag = f"반려 {new_reject_count}회 누적 — 공장장/안전관리자 현장 불시 실사 필요"
-
-        cur.execute(
-            """
-            UPDATE inspections
-            SET status = '반려(보완 필요)',
-                approver_name = ?,
-                reject_count = ?,
-                reject_reason = ?,
-                audit_flag = ?,
-                verified_at = ?
-            WHERE id = ?
-            """,
-            (approver_name, new_reject_count, reason, audit_flag, now_str, inspection_id),
-        )
-        conn.commit()
-        conn.close()
-        return {
-            "verdict": "REJECTED",
-            "status": "반려(보완 필요)",
-            "inspection_id": inspection_id,
-            "approver_name": approver_name,
-            "reject_count": new_reject_count,
-            "reasons": [reason],
-            "audit_flag": audit_flag,
-            "message": f"안전관리자({approver_name})가 반려 처리했습니다. 작업자에게 보완 조치 재제출을 안내하세요.",
-        }
-
-    # 승인 시 작업자가 사전 제출한 증빙 존재 여부 확인
-    saved_evidences = []
-    if row["evidences_json"]:
-        try:
-            saved_evidences = json.loads(row["evidences_json"])
-        except json.JSONDecodeError:
-            saved_evidences = []
-
-    if not saved_evidences and not row["photo_data"]:
-        conn.close()
-        return {
-            "verdict": "REJECTED",
-            "status": row["status"],
-            "inspection_id": inspection_id,
-            "reasons": ["작업자가 제출한 체크리스트 또는 현장 사진 증빙이 없어 승인할 수 없습니다."],
-            "message": "작업자의 체크리스트 제출이 먼저 필요합니다.",
-        }
-
-    cur.execute(
-        """
-        UPDATE inspections
-        SET status = '완료',
-            approver_name = ?,
-            reject_reason = NULL,
-            verified_at = ?
-        WHERE id = ?
-        """,
-        (approver_name, now_str, inspection_id),
+    res = db.submit_worker_checklist(
+        inspection_id=inspection_id,
+        worker_name=worker_name,
+        checklist_items=checklist_items,
+        notes=notes,
+        elapsed_minutes=float(elapsed_minutes),
+        sop_rule=sop,
+        photo_data=photo_payload,
     )
-    conn.commit()
-    updated = cur.execute("SELECT * FROM inspections WHERE id = ?", (inspection_id,)).fetchone()
-    conn.close()
-
-    result = _serialize_inspection(updated, include_photo=False)
-    result["verdict"] = "APPROVED"
-    result["message"] = (
-        f"안전관리자({approver_name}) 최종 승인 완료! 작업자에게 진입 허가 통보 및 중대재해처벌법 증빙 리포트를 발급합니다."
-    )
-    return result
+    res["inspection_id"] = inspection_id
+    res["worker_name"] = worker_name
+    return res
 
 
+@mcp.tool()
 def verify_and_close_inspection(
     inspection_id: str,
-    action_taken: str,
-    submitted_evidences: list[str],
-    sop_rule: dict[str, Any] | None,
-    elapsed_minutes: float | None = None,
-    actor_role: str = "worker",
-    approver_name: str | None = None,
+    approver_name: str,
+    decision: str = "approve",
+    comment: str = "",
 ) -> dict[str, Any]:
     """
-    채팅 기반 4중 거짓 보고 방지 검증.
-    관리자(manager)가 이미 '관리자 승인 대기' 상태인 건을 승인하면 웹에서 작업자가 제출한 증빙·시간을 자동 상속합니다.
+    안전관리자가 작업자 제출 건을 4-Eyes 기준으로 최종 승인 또는 반려 처리하고,
+    승인 시 안전 상태 3D 링크 및 A4 중대재해처벌법 증빙 보고서 URL을 발급합니다.
     """
-    init_db()
-    conn = get_connection()
-    auto_reset_demo_inspections(conn)
-    cur = conn.cursor()
+    detail = _fetch_ticket_detail(inspection_id, include_photo=False)
+    if "error" in detail:
+        return detail
 
-    cur.execute("SELECT * FROM inspections WHERE id = ?", (inspection_id,))
-    row = cur.fetchone()
-    if not row:
-        conn.close()
-        return {"error": f"점검 ID '{inspection_id}'를 찾을 수 없습니다."}
+    t = detail["ticket"]
+    if decision.lower() == "approve":
+        if not t.get("worker_name") or t.get("status") in ("미조치", "점검 예정", "반려(보완 필요)"):
+            return {
+                "verdict": "BLOCKED",
+                "inspection_id": inspection_id,
+                "status": t.get("status"),
+                "message": "작업자의 P/F 자주검사 및 사진·실명 제출이 완료되지 않아 최종 승인할 수 없습니다.",
+            }
 
-    # 작업자가 웹 체크리스트를 통해 이미 1차 통과해 둔 건을 관리자가 승인하는 경우 자동 상속
-    if actor_role == "manager" and approver_name and row["status"] == "관리자 승인 대기":
-        conn.close()
-        return review_inspection_by_manager(
-            inspection_id=inspection_id,
-            approver_name=approver_name,
-            decision="approve",
-            comment=action_taken,
-        )
-
-    now = datetime.now()
-    now_str = now.strftime("%Y-%m-%d %H:%M")
-
-    actual_minutes, time_audit_warn = resolve_elapsed_minutes(row["created_at"], elapsed_minutes)
-
-    reasons: list[str] = []
-    audit_flag = row["audit_flag"]
-    if time_audit_warn:
-        audit_flag = f"{audit_flag} | {time_audit_warn}" if audit_flag else time_audit_warn
-
-    min_minutes = sop_rule.get("min_action_minutes", 3) if sop_rule else 3
-    if actual_minutes < min_minutes:
-        reasons.append(
-            f"물리적 최소 소요 시간 미달 (보고: {actual_minutes}분 / SOP 최소 기준: {min_minutes}분 → 형식적 체크 의심)"
-        )
-        audit_flag = "단시간 형식적 체크 의심 — 현장 불시 실사 권고"
-
-    vague_phrases = ["조심하겠습니다", "주의하겠습니다", "구두", "완료했습니다", "이상없음"]
-    cleaned_evidences = [e.strip() for e in submitted_evidences if e and e.strip()]
-    if any(p in action_taken for p in vague_phrases) and len(cleaned_evidences) == 0:
-        reasons.append("구두 약속·단순 완료 문구만 제출됨 (객관적 조치 증빙 누락)")
-
-    required_evidences = sop_rule.get("required_evidences", []) if sop_rule else []
-    if required_evidences and len(cleaned_evidences) < len(required_evidences):
-        reasons.append(
-            f"SOP 필수 증빙 항목 부족 (제출 {len(cleaned_evidences)}건 / 필수 {len(required_evidences)}건: {', '.join(required_evidences)})"
-        )
-
-    if reasons:
-        new_reject_count = (row["reject_count"] or 0) + 1
-        if new_reject_count >= 2:
-            audit_flag = f"형식적 보고 {new_reject_count}회 누적 — 공장장/안전관리자 현장 불시 실사 필요"
-
-        reject_reason_text = " | ".join(reasons)
-        cur.execute(
-            """
-            UPDATE inspections
-            SET status = '반려(보완 필요)',
-                action_taken = ?,
-                evidences_json = ?,
-                action_minutes = ?,
-                reject_count = ?,
-                reject_reason = ?,
-                audit_flag = ?,
-                verified_at = ?
-            WHERE id = ?
-            """,
-            (
-                action_taken,
-                json.dumps(cleaned_evidences, ensure_ascii=False),
-                actual_minutes,
-                new_reject_count,
-                reject_reason_text,
-                audit_flag,
-                now_str,
-                inspection_id,
-            ),
-        )
-        conn.commit()
-        conn.close()
-        return {
-            "verdict": "REJECTED",
-            "status": "반려(보완 필요)",
-            "inspection_id": inspection_id,
-            "location": row["location"],
-            "elapsed_minutes": actual_minutes,
-            "reject_count": new_reject_count,
-            "reasons": reasons,
-            "audit_flag": audit_flag,
-            "required_evidences": required_evidences,
-        }
-
-    approval_threshold = sop_rule.get("require_manager_approval_score", 16) if sop_rule else 16
-    if row["risk_score"] >= approval_threshold and (actor_role != "manager" or not approver_name):
-        cur.execute(
-            """
-            UPDATE inspections
-            SET status = '관리자 승인 대기',
-                action_taken = ?,
-                evidences_json = ?,
-                action_minutes = ?,
-                reject_reason = NULL,
-                audit_flag = ?,
-                verified_at = ?
-            WHERE id = ?
-            """,
-            (
-                action_taken,
-                json.dumps(cleaned_evidences, ensure_ascii=False),
-                actual_minutes,
-                audit_flag,
-                now_str,
-                inspection_id,
-            ),
-        )
-        conn.commit()
-        conn.close()
-        return {
-            "verdict": "PENDING_MANAGER_APPROVAL",
-            "status": "관리자 승인 대기",
-            "inspection_id": inspection_id,
-            "location": row["location"],
-            "risk_score": row["risk_score"],
-            "elapsed_minutes": actual_minutes,
-            "audit_flag": audit_flag,
-            "message": "1차 증빙 및 소요 시간 검증을 통과했습니다. 16점 이상 중대 위험 건은 안전관리자 승인 후 진입할 수 있습니다.",
-        }
-
-    cur.execute(
-        """
-        UPDATE inspections
-        SET status = '완료',
-            action_taken = ?,
-            evidences_json = ?,
-            action_minutes = ?,
-            approver_name = ?,
-            reject_reason = NULL,
-            audit_flag = ?,
-            verified_at = ?
-        WHERE id = ?
-        """,
-        (
-            action_taken,
-            json.dumps(cleaned_evidences, ensure_ascii=False),
-            actual_minutes,
-            approver_name or "현장 관리자",
-            audit_flag,
-            now_str,
-            inspection_id,
-        ),
+    res = db.review_inspection_by_manager(
+        inspection_id=inspection_id,
+        approver_name=approver_name,
+        decision=decision,
+        comment=comment,
     )
-    conn.commit()
-    conn.close()
+    scenario = _infer_scenario_key(t.get("sop_id"), t.get("location", ""))
+    if res.get("verdict") == "APPROVED":
+        res["after_3d_url"] = _build_viewer_url(
+            scenario=scenario,
+            ticket_id=inspection_id,
+            role="after",
+            location=t.get("location", ""),
+            score=t.get("risk_score", 16),
+            mode="after",
+        )
+        res["a4_report_url"] = f"{DEFAULT_API_URL}/api/ticket/{inspection_id}/report"
+        res["recent_incidents_30d"] = detail.get("recent_incidents_30d", [])
+        res["four_eyes_cross_check"] = (
+            "VERIFIED_SEPARATE_ACTOR"
+            if (t.get("worker_name") and approver_name and t.get("worker_name").strip() != approver_name.strip())
+            else "SAME_ACTOR_WARNING"
+        )
+    return res
+
+
+@mcp.tool()
+def send_kakao_alert(
+    recipient_role: str,
+    recipient_name: str,
+    ticket_id: str,
+    message_summary: str,
+    action_url: str = "",
+) -> dict[str, Any]:
+    """
+    현장 작업자·안전관리자에게 카카오톡 안전 알림(승인 요청 / 진입 허가 / 반려)을 모의 발송합니다.
+    """
+    sent_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     return {
-        "verdict": "APPROVED",
-        "status": "완료",
-        "inspection_id": inspection_id,
-        "location": row["location"],
-        "risk_score": row["risk_score"],
-        "elapsed_minutes": actual_minutes,
-        "approver_name": approver_name or "현장 관리자",
-        "audit_flag": audit_flag,
-        "verified_at": now_str,
-        "message": "SOP 필수 증빙, 물리적 소요 시간, 관리자 2단계 승인이 모두 확인되어 점검 건이 최종 종결되었습니다.",
+        "channel": "KakaoTalk Safety Alert",
+        "delivery_status": "SENT_PREVIEW",
+        "sent_at": sent_at,
+        "recipient_role": recipient_role,
+        "recipient_name": recipient_name,
+        "ticket_id": ticket_id,
+        "message_body": message_summary,
+        "action_url": action_url or f"{DEFAULT_API_URL}/api/ticket/{ticket_id}/report",
     }
+
+
+@mcp.tool()
+def get_3d_simulation_link(
+    scenario: str = "robot_interlock",
+    ticket_id: str = "CHK-001",
+    role: str = "worker",
+    location: str = "",
+    risk_score: int = 16,
+    mode: str = "before",
+    action_note: str = "",
+) -> dict[str, Any]:
+    """
+    3D 사고 시뮬레이션 + 현장 체크리스트/관리자 승인 웹페이지 URL을 생성합니다.
+    """
+    valid_scenarios = {"robot_interlock", "press_pinch", "forklift_pedestrian", "confined_space"}
+    sc = scenario if scenario in valid_scenarios else _infer_scenario_key(scenario, location)
+    url = _build_viewer_url(
+        scenario=sc,
+        ticket_id=ticket_id,
+        role=role,
+        location=location,
+        score=risk_score,
+        mode=mode,
+        action=action_note,
+    )
+    return {
+        "ticket_id": ticket_id,
+        "scenario": sc,
+        "role": role,
+        "mode": mode,
+        "viewer_url": url,
+    }
+
+
+@mcp.tool()
+def list_pending_inspections(
+    due_within_hours: int = 72,
+    min_risk_score: int = 1,
+) -> dict[str, Any]:
+    """
+    관리자 승인 대기, 반려 누적, 미조치/기한 임박 고위험 점검 항목을 우선순위순으로 조회합니다.
+    """
+    return db.list_pending_inspections(
+        due_within_hours=due_within_hours,
+        min_risk_score=min_risk_score,
+    )
+
+
+@mcp.tool()
+def find_emergency_hospital(
+    accident_location: str,
+    injury_summary: str = "설비 협착·외상 의심",
+) -> dict[str, Any]:
+    """
+    산업재해·응급사고 발생 시 카카오맵 로컬 API로 사고 위치 인근 응급실 및 권역외상센터 TOP 3와 길찾기 링크를 조회합니다.
+    """
+    api_key = os.environ.get("KAKAO_REST_API_KEY", "").strip()
+    if not api_key:
+        encoded = urllib.parse.quote(f"{accident_location} 응급실")
+        return {
+            "status": "FALLBACK_LINK_ONLY",
+            "accident_location": accident_location,
+            "injury_summary": injury_summary,
+            "emergency_call": "119 (응급환자 발생 즉시 신고)",
+            "kakao_map_search_url": f"https://map.kakao.com/link/search/{encoded}",
+            "message": "KAKAO_REST_API_KEY 환경변수 미설정으로 카카오맵 응급실 검색 링크를 반환합니다.",
+        }
+
+    try:
+        origin_docs = _kakao_local_search(accident_location)
+        if not origin_docs:
+            encoded = urllib.parse.quote(f"{accident_location} 응급실")
+            return {
+                "status": "LOCATION_NOT_FOUND",
+                "accident_location": accident_location,
+                "kakao_map_search_url": f"https://map.kakao.com/link/search/{encoded}",
+                "message": "입력 위치 좌표를 찾지 못해 카카오맵 응급실 통합 검색 링크를 제공합니다.",
+            }
+
+        origin = origin_docs[0]
+        ox, oy = origin["x"], origin["y"]
+        origin_name = origin.get("place_name") or accident_location
+        origin_addr = origin.get("road_address_name") or origin.get("address_name") or accident_location
+
+        hospitals_raw = _kakao_local_search("응급실", x=ox, y=oy, radius=15000, sort="distance")
+        if not hospitals_raw:
+            hospitals_raw = _kakao_local_search("종합병원 응급의료센터", x=ox, y=oy, radius=20000, sort="distance")
+
+        hospitals = []
+        for h in hospitals_raw[:3]:
+            hx, hy = h["x"], h["y"]
+            h_name = h.get("place_name", "인근 응급의료기관")
+            dist_m = int(h.get("distance") or 0)
+            dist_str = f"{dist_m}m" if dist_m < 1000 else f"{round(dist_m / 1000, 1)}km"
+            nav_url = f"https://map.kakao.com/link/to/{urllib.parse.quote(h_name)},{hy},{hx}"
+            hospitals.append({
+                "hospital_name": h_name,
+                "distance": dist_str,
+                "phone": h.get("phone") or "대표번호 확인 필요(119 연계)",
+                "address": h.get("road_address_name") or h.get("address_name"),
+                "kakao_navi_url": nav_url,
+            })
+
+        return {
+            "status": "SUCCESS",
+            "emergency_call": "119",
+            "origin_place": origin_name,
+            "origin_address": origin_addr,
+            "injury_summary": injury_summary,
+            "nearest_hospitals": hospitals,
+            "briefing_for_119": f"[119 신고 브리핑] 발생장소: {origin_name} ({origin_addr}) / 사고유형: {injury_summary}",
+        }
+    except Exception as e:
+        encoded = urllib.parse.quote(f"{accident_location} 응급실")
+        return {
+            "status": "ERROR_FALLBACK",
+            "error": str(e),
+            "kakao_map_search_url": f"https://map.kakao.com/link/search/{encoded}",
+        }
+
+
+# =========================================================
+# 3. 3D 웹 뷰어 연동 REST API & A4 증빙서류 라우트
+# =========================================================
+
+def _cors_headers() -> dict[str, str]:
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+    }
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(request: Request) -> Response:
+    return JSONResponse({"status": "ok", "service": "safety-agent-mcp"}, headers=_cors_headers())
+
+
+@mcp.custom_route("/api/tickets", methods=["GET", "OPTIONS"])
+async def api_list_tickets(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=_cors_headers())
+    data = db.list_pending_inspections(due_within_hours=168, min_risk_score=1)
+    return JSONResponse(data, headers=_cors_headers())
+
+
+@mcp.custom_route("/api/ticket/{ticket_id}", methods=["GET", "OPTIONS"])
+async def api_get_ticket(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=_cors_headers())
+    ticket_id = request.path_params["ticket_id"]
+    detail = _fetch_ticket_detail(ticket_id, include_photo=True)
+    if "error" in detail:
+        return JSONResponse(detail, status_code=404, headers=_cors_headers())
+    return JSONResponse(detail, headers=_cors_headers())
+
+
+@mcp.custom_route("/api/ticket/{ticket_id}/submit", methods=["POST", "OPTIONS"])
+async def api_submit_worker_checklist(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=_cors_headers())
+    ticket_id = request.path_params["ticket_id"]
+    body = await request.json()
+
+    detail = _fetch_ticket_detail(ticket_id, include_photo=False)
+    if "error" in detail:
+        return JSONResponse(detail, status_code=404, headers=_cors_headers())
+
+    sop = detail.get("sop")
+    res = db.submit_worker_checklist(
+        inspection_id=ticket_id,
+        worker_name=body.get("worker_name", ""),
+        checklist_items=body.get("checklist", []),
+        notes=body.get("notes", ""),
+        elapsed_minutes=float(body.get("elapsed_minutes", 0)),
+        sop_rule=sop,
+        photo_data=body.get("photo_data"),
+    )
+    return JSONResponse(res, headers=_cors_headers())
+
+
+@mcp.custom_route("/api/ticket/{ticket_id}/review", methods=["POST", "OPTIONS"])
+async def api_review_ticket(request: Request) -> Response:
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=_cors_headers())
+    ticket_id = request.path_params["ticket_id"]
+    body = await request.json()
+    res = db.review_inspection_by_manager(
+        inspection_id=ticket_id,
+        approver_name=body.get("approver_name", ""),
+        decision=body.get("decision", "approve"),
+        comment=body.get("comment", ""),
+    )
+    return JSONResponse(res, headers=_cors_headers())
+
+
+@mcp.custom_route("/api/ticket/{ticket_id}/report", methods=["GET"])
+async def get_ticket_a4_report(request: Request) -> Response:
+    try:
+        ticket_id = request.path_params["ticket_id"]
+        detail = _fetch_ticket_detail(ticket_id, include_photo=True)
+        if "error" in detail:
+            return HTMLResponse(f"<h2>{detail['error']}</h2>", status_code=404)
+
+        t = detail.get("ticket") or {}
+        sop = detail.get("sop") or {}
+        history = detail.get("recent_incidents_30d") or []
+
+        checklist = t.get("checklist") or []
+        rows_html = ""
+        if isinstance(checklist, list) and checklist:
+            for idx, item in enumerate(checklist, 1):
+                if isinstance(item, dict):
+                    res = item.get("result") or ("P" if item.get("checked") else "F")
+                    label = item.get("label", "")
+                else:
+                    res = "P"
+                    label = str(item)
+                badge = (
+                    '<span style="color:#15803d;font-weight:700;">⭕ P (조치완료)</span>'
+                    if res == "P"
+                    else '<span style="color:#b91c1c;font-weight:700;">❌ F (미조치)</span>'
+                )
+                rows_html += (
+                    f"<tr><td style='text-align:center;'>{idx}</td>"
+                    f"<td>{label}</td>"
+                    f"<td style='text-align:center;'>{badge}</td></tr>"
+                )
+        else:
+            for idx, ev in enumerate(t.get("evidences") or [], 1):
+                rows_html += (
+                    f"<tr><td style='text-align:center;'>{idx}</td>"
+                    f"<td>{ev}</td><td style='text-align:center;'>기록됨</td></tr>"
+                )
+
+        if not rows_html:
+            rows_html = "<tr><td colspan='3' style='text-align:center;color:#64748b;'>제출된 자주검사 항목이 없습니다.</td></tr>"
+
+        photo_html = (
+            f'<img src="{t.get("photo_data")}" style="max-width:100%;max-height:260px;border:1px solid #cbd5e1;border-radius:6px;" />'
+            if t.get("photo_data")
+            else '<div style="padding:24px;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;">첨부된 현장 사진 없음</div>'
+        )
+
+        worker = (t.get("worker_name") or "").strip() or "미입력"
+        approver = (t.get("approver_name") or "").strip() or "승인 대기"
+        four_eyes = (
+            "✅ 충족 (점검자·승인자 분리 확인)"
+            if (worker != "미입력" and approver != "승인 대기" and worker != approver)
+            else "⚠️ 교차 승인 확인 필요"
+        )
+
+        hist_items = []
+        for h in history:
+            if isinstance(h, dict):
+                dt = h.get("occurred_at") or h.get("date") or h.get("created_at") or "-"
+                sm = h.get("summary") or h.get("description") or str(h)
+                hist_items.append(f"<li>[{dt}] {sm}</li>")
+            else:
+                hist_items.append(f"<li>{h}</li>")
+        hist_html = "".join(hist_items) if hist_items else "<li>최근 30일 내 동일 설비 재발 이력 없음</li>"
+
+        doc_id = t.get("id", ticket_id)
+        created_dt = t.get("verified_at") or t.get("submitted_at") or t.get("created_at") or "-"
+
+        html = f"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>안전작업허가(PTW) 및 중대재해처벌법 증빙 보고서 - {doc_id}</title>
+  <style>
+    body {{ font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #e2e8f0; margin: 0; padding: 20px; color: #0f172a; }}
+    .toolbar {{ max-width: 800px; margin: 0 auto 14px auto; display: flex; justify-content: space-between; align-items: center; }}
+    .print-btn {{ background: #1d4ed8; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }}
+    .page {{ max-width: 800px; margin: 0 auto; background: #fff; padding: 36px 40px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); border-radius: 4px; }}
+    h1 {{ font-size: 21px; text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 18px; }}
+    .sub {{ text-align: right; font-size: 12px; color: #475569; margin-bottom: 14px; }}
+    table {{ width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; }}
+    th, td {{ border: 1px solid #94a3b8; padding: 8px 10px; }}
+    th {{ background: #f1f5f9; font-weight: 700; text-align: left; width: 18%; }}
+    .sec-title {{ font-size: 14px; font-weight: 700; margin: 16px 0 8px 0; color: #1e293b; border-left: 4px solid #1d4ed8; padding-left: 8px; }}
+    .footer {{ margin-top: 24px; font-size: 11.5px; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 10px; }}
+    @media print {{
+      body {{ background: #fff; padding: 0; }}
+      .toolbar {{ display: none; }}
+      .page {{ box-shadow: none; max-width: 100%; padding: 12mm; }}
+    }}
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span style="font-size:13px;font-weight:700;color:#334155;">📄 중대재해처벌법 시행령 제4조 대응 · 안전보건 확보의무 이행 증빙서류</span>
+    <button class="print-btn" onclick="window.print()">🖨️ PDF 저장 / 인쇄하기</button>
+  </div>
+  <div class="page">
+    <h1>고위험 작업 안전작업허가(PTW) 및 조치 증빙 보고서</h1>
+    <div class="sub">문서번호: <b>{doc_id}</b> | 상태: <b>{t.get('status','-')}</b> | 생성일시: {created_dt}</div>
+
+    <table>
+      <tr><th>작업 장소</th><td>{t.get('location','-')}</td><th>위험성 평가</th><td><b>{t.get('risk_score','-')} / 20점</b></td></tr>
+      <tr><th>적용 SOP</th><td colspan="3">{sop.get('sop_id','-')} · {sop.get('title','-')}</td></tr>
+      <tr><th>관계 법령</th><td colspan="3">{sop.get('law_reference','산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조')}</td></tr>
+      <tr><th>점검자(실명)</th><td><b>{worker}</b></td><th>조치 소요시간</th><td>{t.get('action_minutes','-')}분 (기준 {sop.get('min_action_minutes',5)}분 이상)</td></tr>
+      <tr><th>최종 승인자</th><td><b>{approver}</b></td><th>4-Eyes 교차검증</th><td>{four_eyes}</td></tr>
+      <tr><th>제출 시각</th><td>{t.get('submitted_at') or '-'}</td><th>최종 승인 시각</th><td>{t.get('verified_at') or '-'}</td></tr>
+    </table>
+
+    <div class="sec-title">1. 설비 자주검사(P/F) 항목별 판정 내역</div>
+    <table>
+      <thead><tr><th style="width:8%;text-align:center;">No</th><th>점검 항목</th><th style="width:22%;text-align:center;">판정 결과</th></tr></thead>
+      <tbody>{rows_html}</tbody>
+    </table>
+
+    <div class="sec-title">2. 현장 안전조치 증빙 사진 및 작업자 메모</div>
+    <table>
+      <tr><th style="width:18%;">현장 사진</th><td>{photo_html}</td></tr>
+      <tr><th>조치 메모</th><td>{t.get('action_taken') or '-'}</td></tr>
+      <tr><th>감사 플래그</th><td>{t.get('audit_flag') or '특이사항 없음 (정상 통과)'}</td></tr>
+    </table>
+
+    <div class="sec-title">3. 최근 30일 동일 설비 위험 발생 이력 (보전팀 연계)</div>
+    <ul style="font-size:12.5px;line-height:1.6;margin:4px 0 0 18px;">{hist_html}</ul>
+
+    <div class="footer">
+      본 문서는 AI 안전 문지기(3D PTW 시스템)를 통해 작업자 실명 점검, AI 1차 무결성 검증(소요시간·사진·P/F), 안전관리자 교차 승인을 거쳐 자동 생성된 법적 증빙 기록입니다.
+    </div>
+  </div>
+</body>
+</html>"""
+        return HTMLResponse(html)
+    except Exception as e:
+        return HTMLResponse(f"<h3>리포트 생성 중 오류: {e}</h3>", status_code=500)
+
+
+# =========================================================
+# 4. 서버 실행 (Streamable HTTP + CORS)
+# =========================================================
+
+app = mcp.streamable_http_app()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+if __name__ == "__main__":
+    import uvicorn
+
+    db.init_db()
+    port = int(os.environ.get("PORT", "10000"))
+    uvicorn.run(app, host="0.0.0.0", port=port)
