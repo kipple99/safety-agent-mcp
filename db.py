@@ -488,6 +488,9 @@ def submit_worker_checklist(
         evidences_log.append("현장 안전조치 사진 첨부 완료")
 
     reasons: list[str] = []
+    clean_worker = (worker_name or "").strip()
+    if len(clean_worker) < 2 or clean_worker in ("현장 작업자", "현장 작업자 (라인 1)", "작업자"):
+        reasons.append("중대재해처벌법 증빙을 위해 점검·진입 작업자 실명(2글자 이상) 입력이 필수입니다.")
     audit_flag = row["audit_flag"]
 
     # [1중] 물리적 최소 소요 시간 검증

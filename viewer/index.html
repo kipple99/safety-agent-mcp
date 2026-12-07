@@ -8,33 +8,18 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
-      background: #0b1120;
-      color: #f8fafc;
-      overflow: hidden;
-      user-select: none;
+      background: #0b1120; color: #f8fafc; overflow: hidden; user-select: none;
     }
     #canvas-container { width: 100vw; height: 100vh; display: block; }
-
-    /* 3D 공간 오버레이 라벨 */
-    #labels-layer {
-      position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden;
-    }
+    #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
     .label-3d {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      padding: 6px 11px;
-      border-radius: 8px;
-      font-size: 12px; font-weight: 700; white-space: nowrap;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(239, 68, 68, 0.8);
-      color: #fecaca;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-      backdrop-filter: blur(6px);
-      transition: opacity 0.2s;
+      position: absolute; transform: translate(-50%, -100%);
+      padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(239, 68, 68, 0.8); color: #fecaca;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px); transition: opacity 0.2s;
     }
     .label-3d::after {
-      content: ''; position: absolute; left: 50%; bottom: -5px;
-      transform: translateX(-50%);
+      content: ''; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
       border-width: 5px 5px 0 5px; border-style: solid;
       border-color: rgba(239, 68, 68, 0.8) transparent transparent transparent;
     }
@@ -45,10 +30,8 @@
     .hud-top-left {
       position: fixed; top: 18px; left: 18px; z-index: 10;
       width: 325px; max-width: calc(100vw - 36px);
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 14px; padding: 15px;
+      background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 14px; padding: 15px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.45);
     }
     .hud-guide {
@@ -56,123 +39,83 @@
       padding-bottom: 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.15);
     }
     .hud-tag {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;
       padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
-      background: rgba(239, 68, 68, 0.2); color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5);
     }
-    .hud-tag.safe {
-      background: rgba(34, 197, 94, 0.18); color: #86efac;
-      border-color: rgba(34, 197, 94, 0.5);
-    }
-    .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: #ef4444; animation: pulse 1s infinite;
-    }
+    .hud-tag.safe { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.5); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; animation: pulse 1s infinite; }
     .hud-tag.safe .dot { background: #22c55e; animation: none; }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
-
-    .hud-location { font-size: 17px; font-weight: 800; margin-bottom: 6px; color: #ffffff; }
+    .hud-location { font-size: 17px; font-weight: 800; margin-bottom: 6px; color: #fff; }
     .hud-scenario { font-size: 12.5px; color: #cbd5e1; margin-bottom: 11px; line-height: 1.45; }
-
     .score-row {
       display: flex; align-items: center; justify-content: space-between;
-      background: rgba(30, 41, 59, 0.8); border-radius: 10px; padding: 9px 12px;
-      margin-bottom: 10px;
+      background: rgba(30, 41, 59, 0.8); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px;
     }
     .score-label { font-size: 12px; color: #cbd5e1; }
-    .score-badge {
-      font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 8px;
-      background: #dc2626; color: #fff;
-    }
+    .score-badge { font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 8px; background: #dc2626; color: #fff; }
     .score-badge.warn { background: #ea580c; }
     .score-badge.mid  { background: #ca8a04; }
     .score-badge.low  { background: #16a34a; }
-
     .action-box {
       font-size: 12px; line-height: 1.5; color: #e2e8f0;
-      background: rgba(30, 41, 59, 0.55);
-      border-left: 3px solid #ef4444;
-      padding: 8px 10px; border-radius: 6px;
+      background: rgba(30, 41, 59, 0.55); border-left: 3px solid #ef4444; padding: 8px 10px; border-radius: 6px;
     }
     .action-box.safe { border-left-color: #22c55e; }
 
-    /* 상단 우측: 4개 씬 전환 탭 */
+    /* 상단 우측 씬 탭 */
     .hud-top-right {
       position: fixed; top: 18px; right: 18px; z-index: 20;
       display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 12px; padding: 6px;
+      background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px; padding: 6px;
       box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     }
     .scene-btn {
       border: none; background: transparent; color: #cbd5e1;
-      font-size: 11.5px; font-weight: 700; padding: 7px 9px;
-      border-radius: 8px; cursor: pointer; transition: 0.15s;
+      font-size: 11.5px; font-weight: 700; padding: 7px 9px; border-radius: 8px; cursor: pointer; transition: 0.15s;
     }
     .scene-btn:hover { background: rgba(148, 163, 184, 0.15); color: #fff; }
     .scene-btn.active { background: #2563eb; color: #fff; }
     .drawer-toggle-btn {
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      background: rgba(56, 189, 248, 0.15);
-      color: #7dd3fc; font-size: 11.5px; font-weight: 800;
-      padding: 7px 10px; border-radius: 8px; cursor: pointer;
+      border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc; font-size: 11.5px; font-weight: 800; padding: 7px 10px; border-radius: 8px; cursor: pointer;
     }
 
-    /* 우측 초간단 P/F 자주검사 & 승인 패널 */
+    /* 우측 PTW 패널 */
     .ptw-drawer {
       position: fixed; top: 72px; right: 18px; z-index: 20;
-      width: 390px; max-width: calc(100vw - 36px);
-      max-height: calc(100vh - 150px);
+      width: 390px; max-width: calc(100vw - 36px); max-height: calc(100vh - 150px);
       display: flex; flex-direction: column;
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 16px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.55);
-      overflow: hidden;
-      user-select: text;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 16px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.55); overflow: hidden; user-select: text;
     }
     .ptw-drawer.collapsed { display: none; }
-
     .step-guide-bar {
-      display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 4px;
-      padding: 7px 10px;
-      background: rgba(30, 41, 59, 0.95);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 4px; padding: 7px 10px;
+      background: rgba(30, 41, 59, 0.95); border-bottom: 1px solid rgba(148, 163, 184, 0.18);
       font-size: 10.5px; font-weight: 700; text-align: center;
     }
-    .step-chip {
-      padding: 4px 4px; border-radius: 6px;
-      background: rgba(15, 23, 42, 0.7); color: #94a3b8;
-    }
+    .step-chip { padding: 4px; border-radius: 6px; background: rgba(15, 23, 42, 0.7); color: #94a3b8; }
     .step-chip.active { background: rgba(37, 99, 235, 0.35); color: #bfdbfe; border: 1px solid rgba(59, 130, 246, 0.5); }
     .step-chip.done { background: rgba(22, 163, 74, 0.25); color: #86efac; }
 
     .drawer-tabs {
-      display: flex;
-      background: rgba(15, 23, 42, 0.9);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-      padding: 6px; gap: 4px;
+      display: flex; background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding: 6px; gap: 4px;
     }
     .tab-btn {
-      flex: 1;
-      border: none; background: transparent; color: #94a3b8;
-      font-size: 12px; font-weight: 800; padding: 8px 6px;
-      border-radius: 9px; cursor: pointer; transition: 0.15s;
+      flex: 1; border: none; background: transparent; color: #94a3b8;
+      font-size: 12px; font-weight: 800; padding: 8px 6px; border-radius: 9px; cursor: pointer; transition: 0.15s;
     }
     .tab-btn:hover { color: #f8fafc; background: rgba(148, 163, 184, 0.12); }
     .tab-btn.active { background: #2563eb; color: #fff; }
     .tab-btn.active-mgr { background: #7c3aed; color: #fff; }
     .tab-btn.hidden { display: none; }
 
-    .drawer-body {
-      padding: 12px; overflow-y: auto; flex: 1;
-      scrollbar-width: thin; scrollbar-color: #475569 transparent;
-    }
+    .drawer-body { padding: 12px; overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: #475569 transparent; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
@@ -183,13 +126,9 @@
     }
     .ticket-select {
       background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 7px; padding: 5px 8px; font-size: 11.5px; font-weight: 700; flex: 1;
-      min-width: 0;
+      border-radius: 7px; padding: 5px 8px; font-size: 11.5px; font-weight: 700; flex: 1; min-width: 0;
     }
-    .status-pill {
-      font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px;
-      white-space: nowrap;
-    }
+    .status-pill { font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
     .status-pill.todo { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
     .status-pill.wait { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .status-pill.reject { background: rgba(220, 38, 38, 0.3); color: #fecaca; }
@@ -203,87 +142,68 @@
     .timer-val { font-family: monospace; font-size: 15px; font-weight: 800; color: #38bdf8; }
     .demo-sim-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      font-size: 11px; color: #cbd5e1;
-      background: rgba(30, 41, 59, 0.6); border-radius: 8px; padding: 6px 9px; margin-bottom: 10px;
+      font-size: 11px; color: #cbd5e1; background: rgba(30, 41, 59, 0.6);
+      border-radius: 8px; padding: 6px 9px; margin-bottom: 10px;
     }
     .demo-sim-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .bulk-p-btn {
-      border: 1px solid rgba(34, 197, 94, 0.55);
-      background: rgba(22, 163, 74, 0.2); color: #86efac;
-      font-size: 10.5px; font-weight: 800; padding: 4px 8px;
-      border-radius: 6px; cursor: pointer; white-space: nowrap;
+      border: 1px solid rgba(34, 197, 94, 0.55); background: rgba(22, 163, 74, 0.2); color: #86efac;
+      font-size: 10.5px; font-weight: 800; padding: 4px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap;
     }
     .bulk-p-btn:hover { background: rgba(22, 163, 74, 0.35); color: #fff; }
 
-    /* 슬림 P/F 자주검사 카드 (6~7개 항목 최적화) */
-    .section-head {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 12px; font-weight: 800; color: #e2e8f0; margin-bottom: 7px;
+    .section-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: #e2e8f0; margin-bottom: 7px; }
+    .req-badge {
+      font-size: 10px; font-weight: 800; color: #fca5a5;
+      background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.45);
+      padding: 1px 6px; border-radius: 999px; margin-left: 5px;
     }
-    .progress-badge {
-      font-size: 11px; font-weight: 700; color: #93c5fd;
-      background: rgba(37, 99, 235, 0.2); padding: 2px 8px; border-radius: 999px;
-    }
+    .progress-badge { font-size: 11px; font-weight: 700; color: #93c5fd; background: rgba(37, 99, 235, 0.2); padding: 2px 8px; border-radius: 999px; }
+
     .pf-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
     .pf-card {
-      background: rgba(30, 41, 59, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      border-radius: 10px; padding: 8px 9px;
-      transition: border-color 0.15s;
+      background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px; padding: 8px 9px; transition: border-color 0.15s;
     }
     .pf-card.state-p { border-color: rgba(34, 197, 94, 0.65); background: rgba(20, 83, 45, 0.22); }
     .pf-card.state-f { border-color: rgba(239, 68, 68, 0.75); background: rgba(127, 29, 29, 0.25); }
-    .pf-label {
-      font-size: 12px; font-weight: 700; color: #f8fafc; line-height: 1.38;
-      margin-bottom: 6px;
-    }
+    .pf-label { font-size: 12px; font-weight: 700; color: #f8fafc; line-height: 1.38; margin-bottom: 6px; }
     .pf-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .pf-btn {
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(15, 23, 42, 0.85); color: #cbd5e1;
-      font-size: 11.5px; font-weight: 800; padding: 7px 6px;
-      border-radius: 7px; cursor: pointer; transition: 0.14s;
+      border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(15, 23, 42, 0.85); color: #cbd5e1;
+      font-size: 11.5px; font-weight: 800; padding: 7px 6px; border-radius: 7px; cursor: pointer; transition: 0.14s;
     }
     .pf-btn:hover { border-color: #94a3b8; color: #fff; }
-    .pf-btn.active-p {
-      background: #16a34a; border-color: #22c55e; color: #fff;
-      box-shadow: 0 0 10px rgba(22, 163, 74, 0.4);
-    }
-    .pf-btn.active-f {
-      background: #dc2626; border-color: #ef4444; color: #fff;
-      box-shadow: 0 0 10px rgba(220, 38, 38, 0.4);
-    }
+    .pf-btn.active-p { background: #16a34a; border-color: #22c55e; color: #fff; box-shadow: 0 0 10px rgba(22, 163, 74, 0.4); }
+    .pf-btn.active-f { background: #dc2626; border-color: #ef4444; color: #fff; box-shadow: 0 0 10px rgba(220, 38, 38, 0.4); }
 
-    /* 원탭 사진 첨부 버튼 */
     .photo-upload-btn {
       display: flex; align-items: center; justify-content: center; gap: 8px;
       width: 100%; padding: 10px; border-radius: 10px; cursor: pointer;
-      border: 1.5px dashed rgba(56, 189, 248, 0.6);
-      background: rgba(15, 23, 42, 0.8); color: #7dd3fc;
+      border: 1.5px dashed rgba(56, 189, 248, 0.6); background: rgba(15, 23, 42, 0.8); color: #7dd3fc;
       font-size: 12.5px; font-weight: 800; transition: 0.15s;
     }
     .photo-upload-btn:hover { background: rgba(56, 189, 248, 0.12); }
-    .photo-upload-btn.attached {
-      border-style: solid; border-color: #22c55e;
-      background: rgba(22, 163, 74, 0.18); color: #86efac;
-    }
+    .photo-upload-btn.attached { border-style: solid; border-color: #22c55e; background: rgba(22, 163, 74, 0.18); color: #86efac; }
     #photo-input { display: none; }
-    .photo-preview {
-      width: 100%; max-height: 140px; object-fit: cover;
-      border-radius: 9px; margin-top: 8px; display: none;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-    }
+    .photo-preview { width: 100%; max-height: 140px; object-fit: cover; border-radius: 9px; margin-top: 8px; display: none; border: 1px solid rgba(148, 163, 184, 0.3); }
 
+    .worker-req-box {
+      margin-top: 10px; background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; padding: 9px 10px;
+    }
+    .worker-req-box.invalid { border-color: rgba(239, 68, 68, 0.85); background: rgba(127, 29, 29, 0.22); }
     .opt-details {
-      margin-top: 9px; font-size: 11.5px; color: #94a3b8;
+      margin-top: 8px; font-size: 11.5px; color: #94a3b8;
       background: rgba(30, 41, 59, 0.45); border-radius: 8px; padding: 7px 9px;
     }
     .opt-details summary { cursor: pointer; font-weight: 700; color: #cbd5e1; }
     .text-input {
-      width: 100%; margin-top: 6px; background: #0f172a; color: #f8fafc;
-      border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px;
+      width: 100%; margin-top: 5px; background: #0f172a; color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 8px;
       padding: 7px 9px; font-size: 12px; font-family: inherit;
     }
+    .text-input:focus { outline: none; border-color: #38bdf8; }
     .pin-hint { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
 
     .btn-primary {
@@ -299,10 +219,7 @@
     .btn-reject:hover { background: #b91c1c; }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 
-    .result-card {
-      margin-top: 10px; border-radius: 10px; padding: 10px 11px;
-      font-size: 12px; line-height: 1.5; display: none;
-    }
+    .result-card { margin-top: 10px; border-radius: 10px; padding: 10px 11px; font-size: 12px; line-height: 1.5; display: none; }
     .result-card.show { display: block; }
     .result-card.reject { background: rgba(220, 38, 38, 0.18); border: 1px solid rgba(239, 68, 68, 0.65); color: #fecaca; }
     .result-card.wait { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.65); color: #fde68a; }
@@ -314,78 +231,49 @@
       padding: 8px 10px; border-radius: 8px; cursor: pointer;
     }
 
-    /* 관리자 탭 */
     .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
     .info-cell { background: rgba(30, 41, 59, 0.75); border-radius: 8px; padding: 8px 9px; font-size: 11.5px; }
     .info-cell span { display: block; color: #94a3b8; font-size: 10.5px; margin-bottom: 2px; }
     .info-cell b { color: #f8fafc; font-size: 12px; }
-    .mgr-box {
-      background: rgba(30, 41, 59, 0.65); border-radius: 10px; padding: 10px;
-      margin-bottom: 9px; font-size: 11.5px; line-height: 1.5;
-    }
+    .mgr-box { background: rgba(30, 41, 59, 0.65); border-radius: 10px; padding: 10px; margin-bottom: 9px; font-size: 11.5px; line-height: 1.5; }
     .mgr-box-title { font-size: 11.5px; font-weight: 800; color: #93c5fd; margin-bottom: 6px; }
-    .pf-tag {
-      display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px;
-      border-radius: 5px; margin-right: 5px;
-    }
+    .pf-tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 5px; margin-right: 5px; }
     .pf-tag.p { background: #16a34a; color: #fff; }
     .pf-tag.f { background: #dc2626; color: #fff; }
     .audit-banner {
       background: rgba(220, 38, 38, 0.22); border: 1px solid rgba(239, 68, 68, 0.6);
-      color: #fecaca; border-radius: 9px; padding: 8px 10px; font-size: 11.5px;
-      font-weight: 700; margin-bottom: 10px;
+      color: #fecaca; border-radius: 9px; padding: 8px 10px; font-size: 11.5px; font-weight: 700; margin-bottom: 10px;
     }
     .field-label { display: block; font-size: 11.5px; font-weight: 700; color: #cbd5e1; margin-top: 8px; margin-bottom: 3px; }
     .api-warn {
       font-size: 11px; color: #fcd34d; background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px;
-      padding: 7px 9px; margin-bottom: 10px; display: none;
+      border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 7px 9px; margin-bottom: 10px; display: none;
     }
 
-    /* 3D 보기 탭 */
-    .panel-title {
-      font-size: 11.5px; font-weight: 800; color: #cbd5e1;
-      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
-    }
-    .live-pill {
-      font-size: 10px; color: #38bdf8; background: rgba(56, 189, 248, 0.15);
-      padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.35);
-    }
+    .panel-title { font-size: 11.5px; font-weight: 800; color: #cbd5e1; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .live-pill { font-size: 10px; color: #38bdf8; background: rgba(56, 189, 248, 0.15); padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.35); }
     .sensor-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
-    .sensor-row {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 12px; padding: 7px 10px; border-radius: 8px;
-      background: rgba(30, 41, 59, 0.65);
-    }
+    .sensor-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(30, 41, 59, 0.65); }
     .sensor-name { color: #cbd5e1; }
     .sensor-val { font-weight: 800; font-size: 11.5px; }
     .sensor-val.danger { color: #f87171; }
     .sensor-val.safe { color: #4ade80; }
     .focus-list { display: flex; flex-direction: column; gap: 6px; }
     .focus-btn {
-      width: 100%; text-align: left; cursor: pointer;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      background: rgba(30, 41, 59, 0.55); color: #e2e8f0;
-      font-size: 12px; font-weight: 600; padding: 8px 10px;
-      border-radius: 8px; transition: 0.15s;
-      display: flex; justify-content: space-between; align-items: center;
+      width: 100%; text-align: left; cursor: pointer; border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(30, 41, 59, 0.55); color: #e2e8f0; font-size: 12px; font-weight: 600;
+      padding: 8px 10px; border-radius: 8px; transition: 0.15s; display: flex; justify-content: space-between; align-items: center;
     }
     .focus-btn:hover { background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.6); color: #fff; }
 
-    /* 하단 중앙 비교 버튼 */
     .hud-bottom {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      z-index: 15; display: flex; align-items: center; gap: 10px;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      border-radius: 999px; padding: 7px 9px;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 15;
+      display: flex; align-items: center; gap: 10px; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 999px; padding: 7px 9px; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
     }
     .mode-btn {
-      border: none; cursor: pointer; font-size: 12.5px; font-weight: 800;
-      padding: 9px 16px; border-radius: 999px; transition: 0.18s;
-      color: #cbd5e1; background: transparent; white-space: nowrap;
+      border: none; cursor: pointer; font-size: 12.5px; font-weight: 800; padding: 9px 16px;
+      border-radius: 999px; transition: 0.18s; color: #cbd5e1; background: transparent; white-space: nowrap;
     }
     .mode-btn.active-before { background: #dc2626; color: #fff; box-shadow: 0 0 16px rgba(220, 38, 38, 0.55); }
     .mode-btn.active-after { background: #16a34a; color: #fff; box-shadow: 0 0 16px rgba(22, 163, 74, 0.55); }
@@ -402,11 +290,10 @@
   <div id="canvas-container"></div>
   <div id="labels-layer"></div>
 
-  <!-- 좌상단 쉬운 안내 카드 -->
   <div class="hud-top-left">
     <div class="hud-guide">
       🛡️ <b>AI 안전 문지기 · 3D 작업허가(PTW)</b><br/>
-      3D로 위험을 확인하고, 우측에서 <b>P/F 터치 + 사진 1장</b>만 제출하세요.
+      3D로 위험을 확인하고, 우측에서 <b>P/F 터치 + 사진 + 실명</b>을 제출하세요.
     </div>
     <div id="status-tag" class="hud-tag">
       <span class="dot"></span>
@@ -423,7 +310,6 @@
     </div>
   </div>
 
-  <!-- 우상단 4개 시나리오 전환 + 패널 토글 -->
   <div class="hud-top-right">
     <button class="scene-btn" data-scene="robot_interlock">🤖 로봇 안전문</button>
     <button class="scene-btn" data-scene="press_pinch">⚙️ 프레스 끼임</button>
@@ -432,11 +318,10 @@
     <button id="btn-toggle-drawer" class="drawer-toggle-btn">📋 자주검사</button>
   </div>
 
-  <!-- 우측 초간단 P/F 자주검사 & 관리자 승인 패널 -->
   <div id="ptw-drawer" class="ptw-drawer">
     <div class="step-guide-bar">
       <div id="step-1" class="step-chip done">① 3D 위험 확인</div>
-      <div id="step-2" class="step-chip active">② P/F 터치·사진</div>
+      <div id="step-2" class="step-chip active">② P/F·사진·실명</div>
       <div id="step-3" class="step-chip">③ 관리자 승인</div>
     </div>
 
@@ -487,9 +372,17 @@
         <input id="photo-input" type="file" accept="image/*" capture="environment" />
         <img id="worker-photo-preview" class="photo-preview" alt="현장 첨부 사진 미리보기" />
 
+        <!-- 중대재해처벌법 증빙용 필수 작업자 실명 -->
+        <div id="worker-req-box" class="worker-req-box">
+          <div class="section-head" style="margin-bottom:2px;">
+            <span>✍️ 점검·진입 작업자 실명 <span class="req-badge">필수 · 중처법 증빙</span></span>
+          </div>
+          <div style="font-size:10.5px; color:#94a3b8;">법적 증빙 서류에 실명이 기록됩니다. (예: 홍길동 · 1라인)</div>
+          <input id="worker-name" class="text-input" type="text" placeholder="점검자 실명 입력 (필수 · 2글자 이상)" />
+        </div>
+
         <details class="opt-details">
-          <summary>⚙️ 작업자 이름 · 메모 변경 (선택 · 안 쳐도 제출 가능)</summary>
-          <input id="worker-name" class="text-input" type="text" value="현장 작업자 (라인 1)" placeholder="작업자 실명" />
+          <summary>💬 특이사항 메모 추가 (선택)</summary>
           <input id="worker-notes" class="text-input" type="text" placeholder="특이사항 메모 (선택)" />
         </details>
 
@@ -540,14 +433,13 @@
         <div id="mgr-result" class="result-card"></div>
       </div>
 
-      <!-- 탭 3: 3D 상태 요약 & 카메라 포커스 -->
+      <!-- 탭 3: 3D 보기 -->
       <div id="pane-inspect" class="tab-pane">
         <div class="panel-title">
           <span id="panel-status-title">🚨 지금 위험한 이유</span>
           <span class="live-pill">3D 체크</span>
         </div>
         <div id="sensor-list" class="sensor-list"></div>
-
         <div class="panel-title" style="margin-top: 4px;">
           <span>🔍 가까이서 보기</span>
         </div>
@@ -556,7 +448,6 @@
     </div>
   </div>
 
-  <!-- 하단 위험/안전 비교 버튼 -->
   <div class="hud-bottom">
     <button id="btn-before" class="mode-btn active-before">⚠️ 위험한 상태 보기</button>
     <button id="btn-after" class="mode-btn">✅ 안전하게 고친 후 보기</button>
@@ -572,7 +463,6 @@
       : 'https://safety-agent-mcp.onrender.com';
 
     const MANAGER_DEMO_PIN = '1234';
-
     const params = new URLSearchParams(window.location.search);
     const API_BASE = (params.get('api') || DEFAULT_API_BASE).replace(/\/+$/, '');
     let currentTicketId = params.get('ticket') || 'CHK-001';
@@ -718,12 +608,10 @@
     const customAction = params.get('action');
 
     function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    // Three.js 3D 씬
+    // Three.js 3D 씬 초기화
     const container = document.getElementById('canvas-container');
     const labelsLayer = document.getElementById('labels-layer');
     const scene = new THREE.Scene();
@@ -766,54 +654,35 @@
       new THREE.PlaneGeometry(44, 44),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.15 })
     );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     const grid = new THREE.GridHelper(44, 44, 0x334155, 0x1e293b);
-    grid.position.y = 0.01;
-    scene.add(grid);
+    grid.position.y = 0.01; scene.add(grid);
 
-    function buildFactoryContext() {
+    (function buildFactoryContext() {
       const envGroup = new THREE.Group();
       const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.6 });
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xeab308 });
-      const ghostMat = new THREE.MeshStandardMaterial({
-        color: 0x0f172a, metalness: 0.3, roughness: 0.7, transparent: true, opacity: 0.75
-      });
-
+      const ghostMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.3, roughness: 0.7, transparent: true, opacity: 0.75 });
       [[-11, -9], [11, -9], [-11, 9], [11, 9]].forEach(([x, z]) => {
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.65, 7.5, 0.65), pillarMat);
-        p.position.set(x, 3.75, z);
-        envGroup.add(p);
+        p.position.set(x, 3.75, z); envGroup.add(p);
         const band = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.45, 0.68), stripeMat);
-        band.position.set(x, 1.1, z);
-        envGroup.add(band);
+        band.position.set(x, 1.1, z); envGroup.add(band);
       });
-
       [[-8.5, -7.2, 4.2, 2.4, 2.6], [0, -8.5, 6.0, 2.8, 2.4], [8.5, -7.2, 4.5, 2.2, 2.6]].forEach(([x, z, w, h, d]) => {
         const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ghostMat);
-        box.position.set(x, h / 2, z);
-        envGroup.add(box);
+        box.position.set(x, h / 2, z); envGroup.add(box);
       });
-
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 });
       const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const frontWalk = new THREE.Mesh(new THREE.PlaneGeometry(26, 1.6), walkMat);
-      frontWalk.rotation.x = -Math.PI / 2;
-      frontWalk.position.set(0, 0.015, 6.2);
-      envGroup.add(frontWalk);
-
+      frontWalk.rotation.x = -Math.PI / 2; frontWalk.position.set(0, 0.015, 6.2); envGroup.add(frontWalk);
       [-0.82, 0.82].forEach(dz => {
         const line = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.08), lineMat);
-        line.rotation.x = -Math.PI / 2;
-        line.position.set(0, 0.018, 6.2 + dz);
-        envGroup.add(line);
+        line.rotation.x = -Math.PI / 2; line.position.set(0, 0.018, 6.2 + dz); envGroup.add(line);
       });
-
       scene.add(envGroup);
-    }
-    buildFactoryContext();
+    })();
 
     const stageGroup = new THREE.Group();
     scene.add(stageGroup);
@@ -830,37 +699,19 @@
 
     function clearStage() {
       while (stageGroup.children.length > 0) stageGroup.remove(stageGroup.children[0]);
-      labelsLayer.innerHTML = '';
-      activeLabels = [];
-      animUpdate = null;
+      labelsLayer.innerHTML = ''; activeLabels = []; animUpdate = null;
     }
 
     function createWorker(helmetColor = 0xfacc15) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.28, 0.95, 14),
-        new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 })
-      );
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.95, 14), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 }));
       body.position.y = 0.95; body.castShadow = true; g.add(body);
-
-      const vest = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.26, 0.29, 0.55, 14),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 })
-      );
+      const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.29, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }));
       vest.position.y = 1.02; g.add(vest);
-
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.2, 16, 16),
-        new THREE.MeshStandardMaterial({ color: 0xfed7aa })
-      );
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
       head.position.y = 1.62; head.castShadow = true; g.add(head);
-
-      const helmet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        new THREE.MeshStandardMaterial({ color: helmetColor, roughness: 0.3 })
-      );
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: helmetColor, roughness: 0.3 }));
       helmet.position.y = 1.66; g.add(helmet);
-
       const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
       [-0.1, 0.1].forEach(x => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 10), legMat);
@@ -870,138 +721,60 @@
     }
 
     function buildRobotScene(isAfter) {
-      const zoneMat = new THREE.MeshBasicMaterial({
-        color: isAfter ? 0x16a34a : 0xdc2626, transparent: true, opacity: 0.22
-      });
-      const zone = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.2), zoneMat);
-      zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02;
-      stageGroup.add(zone);
-
+      const zone = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.2), new THREE.MeshBasicMaterial({ color: isAfter ? 0x16a34a : 0xdc2626, transparent: true, opacity: 0.22 }));
+      zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02; stageGroup.add(zone);
       const fenceMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.4 });
       const meshMat = new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.45 });
-
       function addFenceSegment(x, z, w, rotY = 0) {
         const seg = new THREE.Group();
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(w, 1.9, 0.06), meshMat);
-        panel.position.y = 1.05; seg.add(panel);
-        const topBar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.1), fenceMat);
-        topBar.position.y = 2.02; seg.add(topBar);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(w, 1.9, 0.06), meshMat); panel.position.y = 1.05; seg.add(panel);
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.1), fenceMat); topBar.position.y = 2.02; seg.add(topBar);
         [-w / 2, w / 2].forEach(px => {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), fenceMat);
-          post.position.set(px, 1.05, 0); post.castShadow = true; seg.add(post);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), fenceMat); post.position.set(px, 1.05, 0); post.castShadow = true; seg.add(post);
         });
-        seg.position.set(x, 0, z); seg.rotation.y = rotY;
-        stageGroup.add(seg);
+        seg.position.set(x, 0, z); seg.rotation.y = rotY; stageGroup.add(seg);
       }
-
-      addFenceSegment(0, -2.6, 5.6, 0);
-      addFenceSegment(-2.8, 0, 5.2, Math.PI / 2);
-      addFenceSegment(2.8, 0, 5.2, Math.PI / 2);
-      addFenceSegment(-1.6, 2.6, 2.4, 0);
-
-      const doorPivot = new THREE.Group();
-      doorPivot.position.set(2.8, 0, 2.6);
-      const doorPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 1.9, 0.08),
-        new THREE.MeshStandardMaterial({ color: isAfter ? 0x22c55e : 0xef4444, transparent: true, opacity: 0.45 })
-      );
+      addFenceSegment(0, -2.6, 5.6, 0); addFenceSegment(-2.8, 0, 5.2, Math.PI / 2); addFenceSegment(2.8, 0, 5.2, Math.PI / 2); addFenceSegment(-1.6, 2.6, 2.4, 0);
+      const doorPivot = new THREE.Group(); doorPivot.position.set(2.8, 0, 2.6);
+      const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.9, 0.08), new THREE.MeshStandardMaterial({ color: isAfter ? 0x22c55e : 0xef4444, transparent: true, opacity: 0.45 }));
       doorPanel.position.set(-1.1, 1.05, 0); doorPivot.add(doorPanel);
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.12), fenceMat);
-      doorFrame.position.set(-1.1, 2.02, 0); doorPivot.add(doorFrame);
-      doorPivot.rotation.y = isAfter ? 0 : -Math.PI * 0.45;
-      stageGroup.add(doorPivot);
-
-      const conveyor = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.85, 3.2),
-        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 })
-      );
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.12), fenceMat); doorFrame.position.set(-1.1, 2.02, 0); doorPivot.add(doorFrame);
+      doorPivot.rotation.y = isAfter ? 0 : -Math.PI * 0.45; stageGroup.add(doorPivot);
+      const conveyor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 3.2), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 }));
       conveyor.position.set(1.5, 0.425, -0.3); conveyor.castShadow = true; stageGroup.add(conveyor);
-
-      const workpiece = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.28, 0.42),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 })
-      );
-      workpiece.position.set(1.5, 1.0, 0.5); workpiece.rotation.y = isAfter ? 0 : 0.45;
-      stageGroup.add(workpiece);
-
-      const robotBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.55, 0.68, 0.55, 20),
-        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 })
-      );
+      const workpiece = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.42), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 }));
+      workpiece.position.set(1.5, 1.0, 0.5); workpiece.rotation.y = isAfter ? 0 : 0.45; stageGroup.add(workpiece);
+      const robotBase = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 0.55, 20), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 }));
       robotBase.position.set(-0.4, 0.275, -0.3); robotBase.castShadow = true; stageGroup.add(robotBase);
-
-      const robotTurret = new THREE.Group();
-      robotTurret.position.set(-0.4, 0.55, -0.3); stageGroup.add(robotTurret);
-
+      const robotTurret = new THREE.Group(); robotTurret.position.set(-0.4, 0.55, -0.3); stageGroup.add(robotTurret);
       const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.45, roughness: 0.3 });
       const jointMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
-
-      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), orangeMat);
-      shoulder.position.y = 0.28; shoulder.castShadow = true; robotTurret.add(shoulder);
-
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), orangeMat); shoulder.position.y = 0.28; shoulder.castShadow = true; robotTurret.add(shoulder);
       const lowerArmPivot = new THREE.Group(); lowerArmPivot.position.y = 0.45; robotTurret.add(lowerArmPivot);
-      const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.55, 0.28), orangeMat);
-      lowerArm.position.y = 0.75; lowerArm.castShadow = true; lowerArmPivot.add(lowerArm);
-
-      const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 16), jointMat);
-      elbow.rotation.z = Math.PI / 2; elbow.position.y = 1.5; lowerArmPivot.add(elbow);
-
+      const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.55, 0.28), orangeMat); lowerArm.position.y = 0.75; lowerArm.castShadow = true; lowerArmPivot.add(lowerArm);
+      const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 16), jointMat); elbow.rotation.z = Math.PI / 2; elbow.position.y = 1.5; lowerArmPivot.add(elbow);
       const upperArmPivot = new THREE.Group(); upperArmPivot.position.y = 1.5; lowerArmPivot.add(upperArmPivot);
-      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.35), orangeMat);
-      upperArm.position.z = 0.65; upperArm.castShadow = true; upperArmPivot.add(upperArm);
-
-      const gripper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.26), jointMat);
-      gripper.position.z = 1.38; upperArmPivot.add(gripper);
-
-      const cabinet = new THREE.Mesh(
-        new THREE.BoxGeometry(0.9, 1.85, 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.5 })
-      );
+      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.35), orangeMat); upperArm.position.z = 0.65; upperArm.castShadow = true; upperArmPivot.add(upperArm);
+      const gripper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.26), jointMat); gripper.position.z = 1.38; upperArmPivot.add(gripper);
+      const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.85, 0.6), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.5 }));
       cabinet.position.set(-3.6, 0.925, 2.2); cabinet.castShadow = true; stageGroup.add(cabinet);
-
-      const hmi = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.55, 0.38),
-        new THREE.MeshBasicMaterial({ color: isAfter ? 0x10b981 : 0xef4444 })
-      );
+      const hmi = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.38), new THREE.MeshBasicMaterial({ color: isAfter ? 0x10b981 : 0xef4444 }));
       hmi.position.set(-3.6, 1.35, 2.51); stageGroup.add(hmi);
-
       if (isAfter) {
-        const loto = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.22, 0.1),
-          new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x854d0e })
-        );
+        const loto = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.1), new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x854d0e }));
         loto.position.set(-3.35, 1.0, 2.53); stageGroup.add(loto);
       }
-
-      const beaconPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), jointMat);
-      beaconPole.position.set(-3.6, 2.1, 2.2); stageGroup.add(beaconPole);
-
-      const beaconMat = new THREE.MeshStandardMaterial({
-        color: isAfter ? 0x22c55e : 0xef4444,
-        emissive: isAfter ? 0x16a34a : 0xdc2626,
-        emissiveIntensity: 1.5
-      });
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16), beaconMat);
-      beacon.position.set(-3.6, 2.42, 2.2); stageGroup.add(beacon);
-
+      const beaconPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), jointMat); beaconPole.position.set(-3.6, 2.1, 2.2); stageGroup.add(beaconPole);
+      const beaconMat = new THREE.MeshStandardMaterial({ color: isAfter ? 0x22c55e : 0xef4444, emissive: isAfter ? 0x16a34a : 0xdc2626, emissiveIntensity: 1.5 });
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16), beaconMat); beacon.position.set(-3.6, 2.42, 2.2); stageGroup.add(beacon);
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
-      if (isAfter) {
-        worker.position.set(-2.3, 0, 3.6); worker.rotation.y = Math.PI * 0.85;
-      } else {
-        worker.position.set(0.85, 0, 1.45); worker.rotation.y = -Math.PI * 0.7;
-      }
+      if (isAfter) { worker.position.set(-2.3, 0, 3.6); worker.rotation.y = Math.PI * 0.85; }
+      else { worker.position.set(0.85, 0, 1.45); worker.rotation.y = -Math.PI * 0.7; }
       stageGroup.add(worker);
-
       let dangerRing = null;
       if (!isAfter) {
-        dangerRing = new THREE.Mesh(
-          new THREE.RingGeometry(0.55, 0.78, 32),
-          new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
-        );
-        dangerRing.rotation.x = -Math.PI / 2;
-        dangerRing.position.set(0.85, 0.04, 1.45);
-        stageGroup.add(dangerRing);
-
+        dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
+        dangerRing.rotation.x = -Math.PI / 2; dangerRing.position.set(0.85, 0.04, 1.45); stageGroup.add(dangerRing);
         addLabel3D('⚠️ 안전문 억지로 열림', 2.4, 2.35, 3.4, false);
         addLabel3D('🔴 로봇에 끼일 위험!', 0.85, 2.1, 1.45, false);
         addLabel3D('🔓 전원 자물쇠 안 잠금', -3.6, 2.85, 2.2, false);
@@ -1010,271 +783,139 @@
         addLabel3D('🔒 전원 자물쇠 잠금 완료', -3.6, 2.85, 2.2, true);
         addLabel3D('👷 안전 구역에서 대기', -2.3, 2.1, 3.6, true);
       }
-
       animUpdate = (t) => {
-        if (isAfter) {
-          robotTurret.rotation.y = 0;
-          lowerArmPivot.rotation.x = -0.25;
-          upperArmPivot.rotation.x = 0.4;
-          beaconMat.emissiveIntensity = 1.0;
-        } else {
+        if (isAfter) { robotTurret.rotation.y = 0; lowerArmPivot.rotation.x = -0.25; upperArmPivot.rotation.x = 0.4; beaconMat.emissiveIntensity = 1.0; }
+        else {
           robotTurret.rotation.y = Math.sin(t * 2.2) * 0.85 + 0.5;
           lowerArmPivot.rotation.x = Math.sin(t * 2.2) * 0.25 + 0.15;
           upperArmPivot.rotation.x = Math.cos(t * 2.2) * 0.2;
           beaconMat.emissiveIntensity = Math.sin(t * 10) > 0 ? 2.4 : 0.2;
-          if (dangerRing) {
-            const s = 1 + Math.sin(t * 6) * 0.18;
-            dangerRing.scale.set(s, s, 1);
-          }
+          if (dangerRing) { const s = 1 + Math.sin(t * 6) * 0.18; dangerRing.scale.set(s, s, 1); }
         }
       };
     }
 
     function buildPressScene(isAfter) {
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
-      const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.2), frameMat);
-      base.position.y = 0.55; base.castShadow = true; stageGroup.add(base);
-
+      const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.2), frameMat); base.position.y = 0.55; base.castShadow = true; stageGroup.add(base);
       [-1.3, 1.3].forEach(x => {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 1.6), frameMat);
-        col.position.set(x, 2.4, 0); col.castShadow = true; stageGroup.add(col);
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 1.6), frameMat); col.position.set(x, 2.4, 0); col.castShadow = true; stageGroup.add(col);
       });
-      const crown = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 2.0), frameMat);
-      crown.position.y = 3.9; stageGroup.add(crown);
-
-      const slide = new THREE.Mesh(
-        new THREE.BoxGeometry(2.0, 0.55, 1.3),
-        new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.4, roughness: 0.35 })
-      );
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 2.0), frameMat); crown.position.y = 3.9; stageGroup.add(crown);
+      const slide = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 1.3), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.4, roughness: 0.35 }));
       slide.position.y = 2.6; slide.castShadow = true; stageGroup.add(slide);
-
       if (isAfter) {
         [-0.75, 0.75].forEach(x => {
-          const block = new THREE.Mesh(
-            new THREE.BoxGeometry(0.24, 1.25, 0.24),
-            new THREE.MeshStandardMaterial({ color: 0xeab308 })
-          );
+          const block = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.25, 0.24), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
           block.position.set(x, 1.72, 0.3); stageGroup.add(block);
         });
-        const curtain = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.1, 1.6),
-          new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-        );
+        const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.6), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
         curtain.position.set(0, 1.9, 1.05); stageGroup.add(curtain);
         addLabel3D('✅ 안전 받침대 2개 설치', 0, 2.9, 0.4, true);
         addLabel3D('✅ 손 감지 센서 작동 중', 0, 1.9, 1.3, true);
       } else {
         addLabel3D('⚠️ 센서 꺼짐 · 손 끼임 위험!', 0, 2.9, 0.6, false);
       }
-
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
-      worker.position.set(0, 0, isAfter ? 2.4 : 1.55);
-      worker.rotation.y = Math.PI; stageGroup.add(worker);
-
-      animUpdate = (t) => {
-        slide.position.y = isAfter ? 2.65 : 1.95 + Math.sin(t * 3.5) * 0.55;
-      };
+      worker.position.set(0, 0, isAfter ? 2.4 : 1.55); worker.rotation.y = Math.PI; stageGroup.add(worker);
+      animUpdate = (t) => { slide.position.y = isAfter ? 2.65 : 1.95 + Math.sin(t * 3.5) * 0.55; };
     }
 
     function buildForkliftScene(isAfter) {
-      const road = new THREE.Mesh(
-        new THREE.PlaneGeometry(14, 4.4),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
-      );
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.4), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }));
       road.rotation.x = -Math.PI / 2; road.position.y = 0.02; stageGroup.add(road);
-
       if (isAfter) {
-        const walk = new THREE.Mesh(
-          new THREE.PlaneGeometry(14, 1.8),
-          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 })
-        );
+        const walk = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.8), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 }));
         walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.03, 3.2); stageGroup.add(walk);
-
         for (let x = -6; x <= 6; x += 2) {
-          const post = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.06, 0.06, 1.05, 10),
-            new THREE.MeshStandardMaterial({ color: 0xfacc15 })
-          );
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.05, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
           post.position.set(x, 0.525, 2.25); stageGroup.add(post);
         }
-        const rail = new THREE.Mesh(
-          new THREE.BoxGeometry(12.2, 0.08, 0.08),
-          new THREE.MeshStandardMaterial({ color: 0xfacc15 })
-        );
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
         rail.position.set(0, 0.95, 2.25); stageGroup.add(rail);
         addLabel3D('✅ 사람 전용 안전 통로', -2.2, 2.1, 3.2, true);
       } else {
         addLabel3D('⚠️ 사람·지게차 길 섞임!', -2.2, 2.1, 0.4, false);
       }
-
       const fl = new THREE.Group();
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(2.1, 1.1, 1.3),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.35, roughness: 0.4 })
-      );
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 1.3), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.35, roughness: 0.4 }));
       body.position.y = 0.75; body.castShadow = true; fl.add(body);
-
-      const mast = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 2.2, 1.1),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b })
-      );
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 1.1), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
       mast.position.set(1.15, 1.2, 0); fl.add(mast);
-
       if (isAfter) {
-        const blueSpot = new THREE.Mesh(
-          new THREE.CircleGeometry(0.65, 24),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
-        );
-        blueSpot.rotation.x = -Math.PI / 2; blueSpot.position.set(-2.3, 0.05, 0);
-        fl.add(blueSpot);
+        const blueSpot = new THREE.Mesh(new THREE.CircleGeometry(0.65, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
+        blueSpot.rotation.x = -Math.PI / 2; blueSpot.position.set(-2.3, 0.05, 0); fl.add(blueSpot);
       }
       stageGroup.add(fl);
-
       const worker = createWorker(isAfter ? 0x22c55e : 0xfacc15);
       worker.position.set(-2.2, 0, isAfter ? 3.2 : 0.4); stageGroup.add(worker);
-
       animUpdate = (t) => { fl.position.x = Math.sin(t * 1.4) * 3.2 + 1.2; };
     }
 
-    // 4번째 시나리오: 밀폐공간(집수조 맨홀) 3D 씬
     function buildConfinedScene(isAfter) {
-      // 작업 구역 바닥 표시
-      const zone = new THREE.Mesh(
-        new THREE.CircleGeometry(3.6, 36),
-        new THREE.MeshBasicMaterial({
-          color: isAfter ? 0x16a34a : 0xdc2626,
-          transparent: true, opacity: 0.2
-        })
-      );
-      zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02;
-      stageGroup.add(zone);
-
-      // 맨홀 콘크리트 테두리 & 내부 어두운 수직 통로
-      const rim = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.15, 1.25, 0.22, 28, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x64748b, side: THREE.DoubleSide, roughness: 0.7 })
-      );
+      const zone = new THREE.Mesh(new THREE.CircleGeometry(3.6, 36), new THREE.MeshBasicMaterial({ color: isAfter ? 0x16a34a : 0xdc2626, transparent: true, opacity: 0.2 }));
+      zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02; stageGroup.add(zone);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.22, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x64748b, side: THREE.DoubleSide, roughness: 0.7 }));
       rim.position.y = 0.11; stageGroup.add(rim);
-
-      const pitHole = new THREE.Mesh(
-        new THREE.CircleGeometry(1.12, 28),
-        new THREE.MeshBasicMaterial({ color: 0x020617 })
-      );
-      pitHole.rotation.x = -Math.PI / 2; pitHole.position.y = 0.03;
-      stageGroup.add(pitHole);
-
-      // 옆에 치워진 맨홀 철제 뚜껑
-      const lid = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.08, 1.08, 0.08, 24),
-        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 })
-      );
+      const pitHole = new THREE.Mesh(new THREE.CircleGeometry(1.12, 28), new THREE.MeshBasicMaterial({ color: 0x020617 }));
+      pitHole.rotation.x = -Math.PI / 2; pitHole.position.y = 0.03; stageGroup.add(pitHole);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 }));
       lid.position.set(1.85, 0.04, -1.1); stageGroup.add(lid);
-
-      // 사다리
       const railMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.5 });
       [-0.25, 0.25].forEach(lx => {
         const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), railMat);
-        rail.position.set(lx, 0.35, 0.75); rail.rotation.x = -0.18;
-        stageGroup.add(rail);
+        rail.position.set(lx, 0.35, 0.75); rail.rotation.x = -0.18; stageGroup.add(rail);
       });
-
-      // 유해가스 구름(위험 시 붉은 독가스, 안전 시 맑은 공기)
       let gasCloud = null;
       if (!isAfter) {
-        gasCloud = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.05, 1.05, 0.8, 24),
-          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32 })
-        );
-        gasCloud.position.y = 0.45;
-        stageGroup.add(gasCloud);
-
-        // 맨홀 내부에 상반신만 보이며 단독 진입 중인 위험 작업자
-        const victim = createWorker(0xfacc15);
-        victim.position.set(0, -0.75, 0.2);
-        stageGroup.add(victim);
-
+        gasCloud = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.8, 24), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32 }));
+        gasCloud.position.y = 0.45; stageGroup.add(gasCloud);
+        const victim = createWorker(0xfacc15); victim.position.set(0, -0.75, 0.2); stageGroup.add(victim);
         addLabel3D('☠️ 산소 15.8% · 유해가스 정체!', 0, 1.5, 0, false);
         addLabel3D('🚨 환기팬·감시인 없이 단독 진입!', 0, 1.15, 0.4, false);
       } else {
-        // 안전 울타리(4면 기둥)
         const postMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
         [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => {
           const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 10), postMat);
           post.position.set(px, 0.5, pz); stageGroup.add(post);
         });
-
-        // 삼각대 구조장비(Tripod)
         const legMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.6 });
         [[0, -1.35], [-1.2, 1.05], [1.2, 1.05]].forEach(([lx, lz]) => {
           const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.65, 10), legMat);
-          leg.position.set(lx * 0.5, 1.2, lz * 0.5);
-          leg.lookAt(0, 2.45, 0);
-          leg.rotateX(Math.PI / 2);
-          stageGroup.add(leg);
+          leg.position.set(lx * 0.5, 1.2, lz * 0.5); leg.lookAt(0, 2.45, 0); leg.rotateX(Math.PI / 2); stageGroup.add(leg);
         });
-        const rope = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.015, 0.015, 2.4, 8),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-        );
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.4, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
         rope.position.set(0, 1.2, 0); stageGroup.add(rope);
-
-        // 이동식 급기 환기팬 + 맨홀 내부로 연결된 노란 덕트
-        const fanBox = new THREE.Mesh(
-          new THREE.BoxGeometry(0.75, 0.75, 0.75),
-          new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.4 })
-        );
+        const fanBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.4 }));
         fanBox.position.set(2.3, 0.38, 0.8); fanBox.castShadow = true; stageGroup.add(fanBox);
-
-        const duct = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.16, 0.16, 2.2, 14),
-          new THREE.MeshStandardMaterial({ color: 0xf59e0b })
-        );
-        duct.position.set(1.25, 0.35, 0.55);
-        duct.rotation.z = Math.PI / 2.2;
-        stageGroup.add(duct);
-
-        // 외부 전담 감시인
-        const watcher = createWorker(0x22c55e);
-        watcher.position.set(-1.9, 0, 1.3);
-        watcher.rotation.y = Math.PI * 0.65;
-        stageGroup.add(watcher);
-
+        const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 14), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        duct.position.set(1.25, 0.35, 0.55); duct.rotation.z = Math.PI / 2.2; stageGroup.add(duct);
+        const watcher = createWorker(0x22c55e); watcher.position.set(-1.9, 0, 1.3); watcher.rotation.y = Math.PI * 0.65; stageGroup.add(watcher);
         addLabel3D('✅ 산소 20.9% · 급기 환기팬 가동', 2.3, 1.3, 0.8, true);
         addLabel3D('🛟 삼각대 구조장비·구명줄 체결', 0, 2.65, 0, true);
         addLabel3D('👷 외부 전담 감시인 상시 대기', -1.9, 2.1, 1.3, true);
       }
-
-      animUpdate = (t) => {
-        if (gasCloud) {
-          gasCloud.position.y = 0.45 + Math.sin(t * 2.5) * 0.12;
-        }
-      };
+      animUpdate = (t) => { if (gasCloud) gasCloud.position.y = 0.45 + Math.sin(t * 2.5) * 0.12; };
     }
 
     function renderCurrent() {
       clearStage();
       const meta = SCENARIO_META[currentSceneKey];
       const isAfter = currentMode === 'after';
-
       if (currentSceneKey === 'robot_interlock') buildRobotScene(isAfter);
       else if (currentSceneKey === 'press_pinch') buildPressScene(isAfter);
       else if (currentSceneKey === 'forklift_pedestrian') buildForkliftScene(isAfter);
       else buildConfinedScene(isAfter);
 
-      const displayLocation = (customLocation && currentSceneKey === (params.get('scenario') || currentSceneKey))
-        ? customLocation : meta.defaultLocation;
-      const displayScore = (customScore !== null && !Number.isNaN(customScore) && currentSceneKey === (params.get('scenario') || currentSceneKey))
-        ? customScore : meta.defaultScore;
-
+      const displayLocation = (customLocation && currentSceneKey === (params.get('scenario') || currentSceneKey)) ? customLocation : meta.defaultLocation;
+      const displayScore = (customScore !== null && !Number.isNaN(customScore) && currentSceneKey === (params.get('scenario') || currentSceneKey)) ? customScore : meta.defaultScore;
       document.getElementById('hud-location').textContent = displayLocation;
       document.getElementById('hud-scenario').textContent = meta.subtitle;
 
       const scoreEl = document.getElementById('hud-score');
       let grade = '낮음', cls = 'score-badge low';
-      if (isAfter) {
-        scoreEl.textContent = '조치 완료 · 안전';
-        scoreEl.className = 'score-badge low';
-      } else {
+      if (isAfter) { scoreEl.textContent = '조치 완료 · 안전'; scoreEl.className = 'score-badge low'; }
+      else {
         if (displayScore >= 16) { grade = '매우 위험'; cls = 'score-badge'; }
         else if (displayScore >= 12) { grade = '위험'; cls = 'score-badge warn'; }
         else if (displayScore >= 6) { grade = '주의'; cls = 'score-badge mid'; }
@@ -1286,86 +927,59 @@
       const statusText = document.getElementById('status-text');
       const actionBox = document.getElementById('hud-action');
       const panelTitle = document.getElementById('panel-status-title');
-
       if (isAfter) {
-        tagEl.className = 'hud-tag safe';
-        statusText.textContent = '✅ 안전 조치가 끝난 상태';
-        actionBox.className = 'action-box safe';
-        actionBox.textContent = meta.afterAction;
-        panelTitle.textContent = '✅ 안전해진 이유';
+        tagEl.className = 'hud-tag safe'; statusText.textContent = '✅ 안전 조치가 끝난 상태';
+        actionBox.className = 'action-box safe'; actionBox.textContent = meta.afterAction; panelTitle.textContent = '✅ 안전해진 이유';
       } else {
-        tagEl.className = 'hud-tag';
-        statusText.textContent = '⛔ 지금 들어가면 위험합니다';
+        tagEl.className = 'hud-tag'; statusText.textContent = '⛔ 지금 들어가면 위험합니다';
         actionBox.className = 'action-box';
-        actionBox.textContent = (customAction && currentSceneKey === (params.get('scenario') || currentSceneKey))
-          ? `⚠️ ${customAction}` : meta.beforeAction;
+        actionBox.textContent = (customAction && currentSceneKey === (params.get('scenario') || currentSceneKey)) ? `⚠️ ${customAction}` : meta.beforeAction;
         panelTitle.textContent = '🚨 지금 위험한 이유';
       }
 
-      const sensorList = document.getElementById('sensor-list');
       const sensors = isAfter ? meta.sensors.after : meta.sensors.before;
-      sensorList.innerHTML = sensors.map(s => `
-        <div class="sensor-row">
-          <span class="sensor-name">${s.name}</span>
-          <span class="sensor-val ${s.danger ? 'danger' : 'safe'}">${s.val}</span>
-        </div>
+      document.getElementById('sensor-list').innerHTML = sensors.map(s => `
+        <div class="sensor-row"><span class="sensor-name">${s.name}</span><span class="sensor-val ${s.danger ? 'danger' : 'safe'}">${s.val}</span></div>
       `).join('');
 
       const focusList = document.getElementById('focus-list');
       focusList.innerHTML = '';
       meta.focusPoints.forEach(fp => {
         const btn = document.createElement('button');
-        btn.className = 'focus-btn';
-        btn.innerHTML = `<span>${fp.label}</span><span>→</span>`;
+        btn.className = 'focus-btn'; btn.innerHTML = `<span>${fp.label}</span><span>→</span>`;
         btn.addEventListener('click', () => focusCamera(fp.pos, fp.target));
         focusList.appendChild(btn);
       });
 
       document.getElementById('btn-before').className = isAfter ? 'mode-btn' : 'mode-btn active-before';
       document.getElementById('btn-after').className = isAfter ? 'mode-btn active-after' : 'mode-btn';
-      document.querySelectorAll('.scene-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.scene === currentSceneKey);
-      });
+      document.querySelectorAll('.scene-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.scene === currentSceneKey));
     }
 
-    // 초간단 P/F 자주검사 & 관리자 승인 로직
+    // P/F 자주검사 & 권한/실명 필수 검증 로직
     let pageOpenedAt = Date.now();
     let uploadedPhotoBase64 = null;
     let pfItems = [];
 
     function applyRolePermissions() {
       const mgrTabBtn = document.querySelector('.tab-btn[data-tab="manager"]');
-      if (initialRole === 'worker') {
-        mgrTabBtn.classList.add('hidden');
-      } else {
-        mgrTabBtn.classList.remove('hidden');
-      }
+      if (initialRole === 'worker') mgrTabBtn.classList.add('hidden');
+      else mgrTabBtn.classList.remove('hidden');
     }
 
     function updateStepBar(status) {
       const s2 = document.getElementById('step-2');
       const s3 = document.getElementById('step-3');
-      if (status === '완료') {
-        s2.className = 'step-chip done';
-        s3.className = 'step-chip done';
-      } else if (status === '관리자 승인 대기') {
-        s2.className = 'step-chip done';
-        s3.className = 'step-chip active';
-      } else {
-        s2.className = 'step-chip active';
-        s3.className = 'step-chip';
-      }
+      if (status === '완료') { s2.className = 'step-chip done'; s3.className = 'step-chip done'; }
+      else if (status === '관리자 승인 대기') { s2.className = 'step-chip done'; s3.className = 'step-chip active'; }
+      else { s2.className = 'step-chip active'; s3.className = 'step-chip'; }
     }
 
     function switchTab(tabName) {
-      if (tabName === 'manager' && initialRole === 'worker') {
-        tabName = 'worker';
-      }
+      if (tabName === 'manager' && initialRole === 'worker') tabName = 'worker';
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.remove('active', 'active-mgr');
-        if (btn.dataset.tab === tabName) {
-          btn.classList.add(tabName === 'manager' ? 'active-mgr' : 'active');
-        }
+        if (btn.dataset.tab === tabName) btn.classList.add(tabName === 'manager' ? 'active-mgr' : 'active');
       });
       document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
       const target = document.getElementById(`pane-${tabName}`);
@@ -1375,13 +989,8 @@
     }
     window.switchTab = switchTab;
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-
-    document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
-      document.getElementById('ptw-drawer').classList.toggle('collapsed');
-    });
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.getElementById('btn-toggle-drawer').addEventListener('click', () => document.getElementById('ptw-drawer').classList.toggle('collapsed'));
 
     function getElapsedMinutes() {
       const realSec = Math.floor((Date.now() - pageOpenedAt) / 1000);
@@ -1390,11 +999,8 @@
     }
     setInterval(() => {
       const realSec = Math.floor((Date.now() - pageOpenedAt) / 1000);
-      const boostSec = document.getElementById('demo-time-boost').checked ? 600 : 0;
-      const total = realSec + boostSec;
-      const mm = String(Math.floor(total / 60)).padStart(2, '0');
-      const ss = String(total % 60).padStart(2, '0');
-      document.getElementById('elapsed-timer').textContent = `${mm}:${ss}`;
+      const total = realSec + (document.getElementById('demo-time-boost').checked ? 600 : 0);
+      document.getElementById('elapsed-timer').textContent = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
     }, 1000);
 
     function renderPFList(labels) {
@@ -1407,7 +1013,6 @@
       const containerEl = document.getElementById('pf-list');
       const doneCount = pfItems.filter(i => i.result !== null).length;
       document.getElementById('pf-progress').textContent = `${doneCount} / ${pfItems.length} 선택`;
-
       containerEl.innerHTML = pfItems.map((item, idx) => {
         const cardCls = item.result === 'P' ? 'pf-card state-p' : item.result === 'F' ? 'pf-card state-f' : 'pf-card';
         return `
@@ -1426,17 +1031,16 @@
       const btn = e.target.closest('.pf-btn');
       if (!btn) return;
       const idx = Number(btn.dataset.idx);
-      const val = btn.dataset.val;
-      if (pfItems[idx]) {
-        pfItems[idx].result = val;
-        drawPFCards();
-      }
+      if (pfItems[idx]) { pfItems[idx].result = btn.dataset.val; drawPFCards(); }
     });
 
-    // 시연용 전체 P 일괄 선택
     document.getElementById('btn-bulk-p').addEventListener('click', () => {
       pfItems.forEach(item => { item.result = 'P'; });
       drawPFCards();
+    });
+
+    document.getElementById('worker-name').addEventListener('input', () => {
+      document.getElementById('worker-req-box').classList.remove('invalid');
     });
 
     document.getElementById('photo-input').addEventListener('change', (e) => {
@@ -1453,16 +1057,14 @@
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 640;
-          const scale = Math.min(1, maxW / img.width);
+          const scale = Math.min(1, 640 / img.width);
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
           uploadedPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
           const preview = document.getElementById('worker-photo-preview');
-          preview.src = uploadedPhotoBase64;
-          preview.style.display = 'block';
+          preview.src = uploadedPhotoBase64; preview.style.display = 'block';
           labelEl.className = 'photo-upload-btn attached';
           labelEl.textContent = `✅ 사진 첨부 완료 (${Math.round(uploadedPhotoBase64.length / 1024)}KB) · 탭하여 변경`;
         };
@@ -1490,12 +1092,8 @@
         const tickets = data.inspections || [];
         const hasCurrent = tickets.some(t => t.id === currentTicketId);
         const options = [];
-        if (!hasCurrent && currentTicketId) {
-          options.push(`<option value="${escapeHtml(currentTicketId)}">${escapeHtml(currentTicketId)}</option>`);
-        }
-        tickets.forEach(t => {
-          options.push(`<option value="${escapeHtml(t.id)}">${escapeHtml(t.id)} · ${escapeHtml(t.location)} (${escapeHtml(t.status)})</option>`);
-        });
+        if (!hasCurrent && currentTicketId) options.push(`<option value="${escapeHtml(currentTicketId)}">${escapeHtml(currentTicketId)}</option>`);
+        tickets.forEach(t => options.push(`<option value="${escapeHtml(t.id)}">${escapeHtml(t.id)} · ${escapeHtml(t.location)} (${escapeHtml(t.status)})</option>`));
         select.innerHTML = options.join('') || `<option value="CHK-001">CHK-001</option>`;
         select.value = currentTicketId;
       } catch (err) {
@@ -1522,20 +1120,14 @@
         document.getElementById('mgr-rejects').textContent = `${t.reject_count || 0}회`;
 
         const auditBanner = document.getElementById('mgr-audit-banner');
-        if (t.audit_flag) {
-          auditBanner.style.display = 'block';
-          auditBanner.textContent = `🚨 감사 경고: ${t.audit_flag}`;
-        } else {
-          auditBanner.style.display = 'none';
-        }
+        if (t.audit_flag) { auditBanner.style.display = 'block'; auditBanner.textContent = `🚨 감사 경고: ${t.audit_flag}`; }
+        else auditBanner.style.display = 'none';
 
         const evEl = document.getElementById('mgr-evidences');
         if (t.checklist && t.checklist.length) {
           evEl.innerHTML = t.checklist.map(item => {
             const resCode = item.result || (item.checked ? 'P' : 'F');
-            const badge = resCode === 'P'
-              ? '<span class="pf-tag p">P 양호</span>'
-              : '<span class="pf-tag f">F 미조치</span>';
+            const badge = resCode === 'P' ? '<span class="pf-tag p">P 양호</span>' : '<span class="pf-tag f">F 미조치</span>';
             return `<div style="margin-bottom:4px;">${badge}${escapeHtml(item.label)}</div>`;
           }).join('');
         } else if (t.evidences && t.evidences.length) {
@@ -1546,14 +1138,8 @@
 
         const mgrImg = document.getElementById('mgr-photo-preview');
         const mgrEmpty = document.getElementById('mgr-photo-empty');
-        if (t.photo_data) {
-          mgrImg.src = t.photo_data;
-          mgrImg.style.display = 'block';
-          mgrEmpty.style.display = 'none';
-        } else {
-          mgrImg.style.display = 'none';
-          mgrEmpty.style.display = 'block';
-        }
+        if (t.photo_data) { mgrImg.src = t.photo_data; mgrImg.style.display = 'block'; mgrEmpty.style.display = 'none'; }
+        else { mgrImg.style.display = 'none'; mgrEmpty.style.display = 'block'; }
 
         const hist = data.recent_incidents_30d || [];
         const histEl = document.getElementById('mgr-history');
@@ -1564,10 +1150,7 @@
           histEl.textContent = '최근 30일 내 유사 재발 이력이 없습니다.';
         }
 
-        if (t.status === '완료') {
-          currentMode = 'after';
-          renderCurrent();
-        }
+        if (t.status === '완료') { currentMode = 'after'; renderCurrent(); }
       } catch (err) {
         const warn = document.getElementById('api-warn');
         warn.style.display = 'block';
@@ -1580,9 +1163,21 @@
       loadTicketDetail(currentTicketId);
     });
 
+    // 작업자 P/F 제출 (실명 필수 검증 포함)
     document.getElementById('btn-worker-submit').addEventListener('click', async () => {
       const btn = document.getElementById('btn-worker-submit');
       const card = document.getElementById('worker-result');
+      const workerNameEl = document.getElementById('worker-name');
+      const workerReqBox = document.getElementById('worker-req-box');
+      const workerNameVal = workerNameEl.value.trim();
+
+      if (!workerNameVal || workerNameVal.length < 2) {
+        workerReqBox.classList.add('invalid');
+        card.className = 'result-card show reject';
+        card.innerHTML = '<b>✍️ 작업자 실명 입력 필수</b><div>중대재해처벌법 증빙 기록을 위해 점검·진입 작업자 실명을 2글자 이상 입력해 주세요.</div>';
+        workerNameEl.focus();
+        return;
+      }
 
       const checklistPayload = pfItems.map(item => ({
         label: item.label,
@@ -1591,7 +1186,7 @@
       }));
 
       const payload = {
-        worker_name: document.getElementById('worker-name').value.trim() || '현장 작업자',
+        worker_name: workerNameVal,
         checklist: checklistPayload,
         notes: document.getElementById('worker-notes').value.trim() || '자주검사 P/F 원탭 제출',
         elapsed_minutes: getElapsedMinutes(),
@@ -1624,7 +1219,7 @@
             : '<button class="mini-switch-btn" onclick="switchTab(\'manager\')">🛡️ 안전관리자 화면으로 전환해 승인하기 →</button>';
           card.innerHTML = `
             <b>⏳ AI 1차 검증 통과! 안전관리자 승인 대기 중</b>
-            <div style="margin-top:4px;">측정 소요시간 ${data.elapsed_minutes}분 · 자주검사 P/F 기록 및 현장 사진이 안전관리자에게 전달되었습니다.</div>
+            <div style="margin-top:4px;">점검자: <b>${escapeHtml(workerNameVal)}</b> · 측정 소요시간 ${data.elapsed_minutes}분 · 증빙 자료가 안전관리자에게 전달되었습니다.</div>
             ${managerBtnHtml}
           `;
         } else {
@@ -1648,11 +1243,7 @@
       const approverName = document.getElementById('approver-name').value.trim();
       const pinInput = document.getElementById('mgr-pin').value.trim();
 
-      if (!approverName) {
-        card.className = 'result-card show reject';
-        card.textContent = '안전관리자 실명을 입력하세요.';
-        return;
-      }
+      if (!approverName) { card.className = 'result-card show reject'; card.textContent = '안전관리자 실명을 입력하세요.'; return; }
       if (pinInput !== MANAGER_DEMO_PIN) {
         card.className = 'result-card show reject';
         card.textContent = '🔒 관리자 승인 PIN(1234)이 일치하지 않습니다. 무단 승인이 차단되었습니다.';
@@ -1685,10 +1276,7 @@
           renderCurrent();
         } else {
           card.className = 'result-card show reject';
-          card.innerHTML = `
-            <b>❌ 반려 처리 완료</b>
-            <div style="margin-top:4px;">${escapeHtml((data.reasons || [data.message]).join(' / '))}</div>
-          `;
+          card.innerHTML = `<b>❌ 반려 처리 완료</b><div style="margin-top:4px;">${escapeHtml((data.reasons || [data.message]).join(' / '))}</div>`;
         }
         await loadTicketDetail(currentTicketId);
         await loadTicketList();
@@ -1723,14 +1311,11 @@
     function updateLabels() {
       activeLabels.forEach(({ el, pos }) => {
         tempVec.copy(pos).project(camera);
-        if (tempVec.z > 1) {
-          el.style.opacity = '0';
-        } else {
-          const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
-          const y = (-tempVec.y * 0.5 + 0.5) * window.innerHeight;
+        if (tempVec.z > 1) el.style.opacity = '0';
+        else {
           el.style.opacity = '1';
-          el.style.left = `${x}px`;
-          el.style.top = `${y}px`;
+          el.style.left = `${(tempVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+          el.style.top = `${(-tempVec.y * 0.5 + 0.5) * window.innerHeight}px`;
         }
       });
     }
