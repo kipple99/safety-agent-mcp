@@ -98,10 +98,10 @@
     }
     .action-box.safe { border-left-color: #22c55e; }
 
-    /* 상단 우측: 씬 전환 탭 */
+    /* 상단 우측: 4개 씬 전환 탭 */
     .hud-top-right {
       position: fixed; top: 18px; right: 18px; z-index: 20;
-      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
       background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.25);
@@ -110,7 +110,7 @@
     }
     .scene-btn {
       border: none; background: transparent; color: #cbd5e1;
-      font-size: 12px; font-weight: 700; padding: 7px 11px;
+      font-size: 11.5px; font-weight: 700; padding: 7px 9px;
       border-radius: 8px; cursor: pointer; transition: 0.15s;
     }
     .scene-btn:hover { background: rgba(148, 163, 184, 0.15); color: #fff; }
@@ -118,15 +118,15 @@
     .drawer-toggle-btn {
       border: 1px solid rgba(56, 189, 248, 0.5);
       background: rgba(56, 189, 248, 0.15);
-      color: #7dd3fc; font-size: 12px; font-weight: 800;
+      color: #7dd3fc; font-size: 11.5px; font-weight: 800;
       padding: 7px 10px; border-radius: 8px; cursor: pointer;
     }
 
     /* 우측 초간단 P/F 자주검사 & 승인 패널 */
     .ptw-drawer {
       position: fixed; top: 72px; right: 18px; z-index: 20;
-      width: 375px; max-width: calc(100vw - 36px);
-      max-height: calc(100vh - 152px);
+      width: 390px; max-width: calc(100vw - 36px);
+      max-height: calc(100vh - 150px);
       display: flex; flex-direction: column;
       background: rgba(15, 23, 42, 0.95);
       backdrop-filter: blur(12px);
@@ -138,10 +138,9 @@
     }
     .ptw-drawer.collapsed { display: none; }
 
-    /* 최상단 3단계 한 줄 가이드 */
     .step-guide-bar {
       display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 4px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       background: rgba(30, 41, 59, 0.95);
       border-bottom: 1px solid rgba(148, 163, 184, 0.18);
       font-size: 10.5px; font-weight: 700; text-align: center;
@@ -171,21 +170,20 @@
     .tab-btn.hidden { display: none; }
 
     .drawer-body {
-      padding: 13px; overflow-y: auto; flex: 1;
+      padding: 12px; overflow-y: auto; flex: 1;
       scrollbar-width: thin; scrollbar-color: #475569 transparent;
     }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
-    /* 티켓 선택 바 */
     .ticket-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 10px; padding: 7px 9px; margin-bottom: 10px;
+      border-radius: 10px; padding: 6px 9px; margin-bottom: 9px;
     }
     .ticket-select {
       background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 700; flex: 1;
+      border-radius: 7px; padding: 5px 8px; font-size: 11.5px; font-weight: 700; flex: 1;
       min-width: 0;
     }
     .status-pill {
@@ -197,20 +195,27 @@
     .status-pill.reject { background: rgba(220, 38, 38, 0.3); color: #fecaca; }
     .status-pill.done { background: rgba(34, 197, 94, 0.22); color: #86efac; }
 
-    /* 타이머 + 시연 토글 컴팩트 바 */
     .timer-row {
       display: flex; align-items: center; justify-content: space-between;
       background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 10px; padding: 8px 11px; margin-bottom: 8px;
+      border-radius: 10px; padding: 7px 10px; margin-bottom: 7px;
     }
-    .timer-val { font-family: monospace; font-size: 16px; font-weight: 800; color: #38bdf8; }
+    .timer-val { font-family: monospace; font-size: 15px; font-weight: 800; color: #38bdf8; }
     .demo-sim-row {
-      display: flex; align-items: center; gap: 7px; font-size: 11px; color: #cbd5e1;
-      background: rgba(30, 41, 59, 0.6); border-radius: 8px; padding: 6px 9px; margin-bottom: 11px;
-      cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.6); border-radius: 8px; padding: 6px 9px; margin-bottom: 10px;
     }
+    .demo-sim-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .bulk-p-btn {
+      border: 1px solid rgba(34, 197, 94, 0.55);
+      background: rgba(22, 163, 74, 0.2); color: #86efac;
+      font-size: 10.5px; font-weight: 800; padding: 4px 8px;
+      border-radius: 6px; cursor: pointer; white-space: nowrap;
+    }
+    .bulk-p-btn:hover { background: rgba(22, 163, 74, 0.35); color: #fff; }
 
-    /* P/F 자주검사 카드 */
+    /* 슬림 P/F 자주검사 카드 (6~7개 항목 최적화) */
     .section-head {
       display: flex; justify-content: space-between; align-items: center;
       font-size: 12px; font-weight: 800; color: #e2e8f0; margin-bottom: 7px;
@@ -219,43 +224,43 @@
       font-size: 11px; font-weight: 700; color: #93c5fd;
       background: rgba(37, 99, 235, 0.2); padding: 2px 8px; border-radius: 999px;
     }
-    .pf-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .pf-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
     .pf-card {
       background: rgba(30, 41, 59, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.22);
-      border-radius: 11px; padding: 10px;
+      border-radius: 10px; padding: 8px 9px;
       transition: border-color 0.15s;
     }
     .pf-card.state-p { border-color: rgba(34, 197, 94, 0.65); background: rgba(20, 83, 45, 0.22); }
     .pf-card.state-f { border-color: rgba(239, 68, 68, 0.75); background: rgba(127, 29, 29, 0.25); }
     .pf-label {
-      font-size: 12.5px; font-weight: 700; color: #f8fafc; line-height: 1.4;
-      margin-bottom: 8px;
+      font-size: 12px; font-weight: 700; color: #f8fafc; line-height: 1.38;
+      margin-bottom: 6px;
     }
-    .pf-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .pf-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .pf-btn {
       border: 1px solid rgba(148, 163, 184, 0.3);
       background: rgba(15, 23, 42, 0.85); color: #cbd5e1;
-      font-size: 12.5px; font-weight: 800; padding: 9px 6px;
-      border-radius: 8px; cursor: pointer; transition: 0.14s;
+      font-size: 11.5px; font-weight: 800; padding: 7px 6px;
+      border-radius: 7px; cursor: pointer; transition: 0.14s;
     }
     .pf-btn:hover { border-color: #94a3b8; color: #fff; }
     .pf-btn.active-p {
       background: #16a34a; border-color: #22c55e; color: #fff;
-      box-shadow: 0 0 12px rgba(22, 163, 74, 0.45);
+      box-shadow: 0 0 10px rgba(22, 163, 74, 0.4);
     }
     .pf-btn.active-f {
       background: #dc2626; border-color: #ef4444; color: #fff;
-      box-shadow: 0 0 12px rgba(220, 38, 38, 0.45);
+      box-shadow: 0 0 10px rgba(220, 38, 38, 0.4);
     }
 
     /* 원탭 사진 첨부 버튼 */
     .photo-upload-btn {
       display: flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 11px; border-radius: 10px; cursor: pointer;
+      width: 100%; padding: 10px; border-radius: 10px; cursor: pointer;
       border: 1.5px dashed rgba(56, 189, 248, 0.6);
       background: rgba(15, 23, 42, 0.8); color: #7dd3fc;
-      font-size: 13px; font-weight: 800; transition: 0.15s;
+      font-size: 12.5px; font-weight: 800; transition: 0.15s;
     }
     .photo-upload-btn:hover { background: rgba(56, 189, 248, 0.12); }
     .photo-upload-btn.attached {
@@ -264,14 +269,13 @@
     }
     #photo-input { display: none; }
     .photo-preview {
-      width: 100%; max-height: 145px; object-fit: cover;
+      width: 100%; max-height: 140px; object-fit: cover;
       border-radius: 9px; margin-top: 8px; display: none;
       border: 1px solid rgba(148, 163, 184, 0.3);
     }
 
-    /* 선택 입력(접이식) */
     .opt-details {
-      margin-top: 10px; font-size: 11.5px; color: #94a3b8;
+      margin-top: 9px; font-size: 11.5px; color: #94a3b8;
       background: rgba(30, 41, 59, 0.45); border-radius: 8px; padding: 7px 9px;
     }
     .opt-details summary { cursor: pointer; font-weight: 700; color: #cbd5e1; }
@@ -283,8 +287,8 @@
     .pin-hint { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
 
     .btn-primary {
-      width: 100%; margin-top: 12px; border: none; border-radius: 10px;
-      padding: 12px 14px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+      width: 100%; margin-top: 11px; border: none; border-radius: 10px;
+      padding: 11px 14px; font-size: 13px; font-weight: 800; cursor: pointer;
       background: #2563eb; color: #fff; transition: 0.15s;
     }
     .btn-primary:hover { background: #1d4ed8; }
@@ -296,7 +300,7 @@
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 
     .result-card {
-      margin-top: 11px; border-radius: 10px; padding: 11px 12px;
+      margin-top: 10px; border-radius: 10px; padding: 10px 11px;
       font-size: 12px; line-height: 1.5; display: none;
     }
     .result-card.show { display: block; }
@@ -317,11 +321,11 @@
     .info-cell b { color: #f8fafc; font-size: 12px; }
     .mgr-box {
       background: rgba(30, 41, 59, 0.65); border-radius: 10px; padding: 10px;
-      margin-bottom: 9px; font-size: 12px; line-height: 1.5;
+      margin-bottom: 9px; font-size: 11.5px; line-height: 1.5;
     }
     .mgr-box-title { font-size: 11.5px; font-weight: 800; color: #93c5fd; margin-bottom: 6px; }
     .pf-tag {
-      display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 6px;
+      display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px;
       border-radius: 5px; margin-right: 5px;
     }
     .pf-tag.p { background: #16a34a; color: #fff; }
@@ -387,7 +391,7 @@
     .mode-btn.active-after { background: #16a34a; color: #fff; box-shadow: 0 0 16px rgba(22, 163, 74, 0.55); }
     .hint { position: fixed; bottom: 6px; right: 16px; z-index: 9; font-size: 11px; color: #64748b; }
 
-    @media (max-width: 900px) {
+    @media (max-width: 980px) {
       .hud-top-left { display: none; }
       .ptw-drawer { top: 66px; right: 10px; left: 10px; width: auto; max-width: none; max-height: calc(100vh - 142px); }
       .hud-top-right { top: 10px; right: 10px; left: 10px; justify-content: space-between; }
@@ -419,11 +423,12 @@
     </div>
   </div>
 
-  <!-- 우상단 상황 선택 + 패널 토글 -->
+  <!-- 우상단 4개 시나리오 전환 + 패널 토글 -->
   <div class="hud-top-right">
     <button class="scene-btn" data-scene="robot_interlock">🤖 로봇 안전문</button>
     <button class="scene-btn" data-scene="press_pinch">⚙️ 프레스 끼임</button>
     <button class="scene-btn" data-scene="forklift_pedestrian">🚜 지게차 충돌</button>
+    <button class="scene-btn" data-scene="confined_space">🫧 밀폐공간 질식</button>
     <button id="btn-toggle-drawer" class="drawer-toggle-btn">📋 자주검사</button>
   </div>
 
@@ -444,7 +449,6 @@
     <div class="drawer-body">
       <div id="api-warn" class="api-warn"></div>
 
-      <!-- 공통 티켓 선택 바 -->
       <div id="ticket-bar" class="ticket-bar">
         <select id="ticket-select" class="ticket-select"></select>
         <span id="ticket-status-pill" class="status-pill todo">미조치</span>
@@ -460,14 +464,17 @@
           <div id="elapsed-timer" class="timer-val">00:00</div>
         </div>
 
-        <label class="demo-sim-row">
-          <input type="checkbox" id="demo-time-boost" />
-          <span>🧪 <b>시연용 +10분 적용</b> (끄면 10초 꼼수 반려 체험)</span>
-        </label>
+        <div class="demo-sim-row">
+          <label>
+            <input type="checkbox" id="demo-time-boost" />
+            <span>🧪 <b>+10분 시연</b></span>
+          </label>
+          <button type="button" id="btn-bulk-p" class="bulk-p-btn">⚡ 시연용 전체 P 선택</button>
+        </div>
 
         <div class="section-head">
           <span>📋 자주검사 (타이핑 없이 P / F 터치)</span>
-          <span id="pf-progress" class="progress-badge">0 / 3 선택</span>
+          <span id="pf-progress" class="progress-badge">0 / 7 선택</span>
         </div>
         <div id="pf-list" class="pf-list"></div>
 
@@ -533,7 +540,7 @@
         <div id="mgr-result" class="result-card"></div>
       </div>
 
-      <!-- 탭 3: 기존 3D 상태 요약 & 카메라 포커스 -->
+      <!-- 탭 3: 3D 상태 요약 & 카메라 포커스 -->
       <div id="pane-inspect" class="tab-pane">
         <div class="panel-title">
           <span id="panel-status-title">🚨 지금 위험한 이유</span>
@@ -579,9 +586,13 @@
         beforeAction: '⚠️ 안전문을 억지로 열고 들어간 상태입니다. 로봇이 언제든 다시 움직일 수 있어 매우 위험합니다.',
         afterAction: '✅ 로봇을 완전히 끄고, 전원함에 개인 자물쇠를 잠근 뒤 안전하게 밖에서 대기 중입니다.',
         defaultChecklist: [
-          '인터록 우회 키 회수 및 보관함 반납 완료',
-          '안전문 도어 센서 정상 정지 테스트 완료',
-          '비상정지(E-Stop) 및 전원 개인 자물쇠(LOTO) 잠금'
+          '주전원 차단기(MCCB) OFF 및 제어반 개인 LOTO 자물쇠·꼬리표 체결',
+          '안전문 인터록 우회(마스터) 키 회수 및 관리자 보관함 반납 완료',
+          '안전문 도어 스위치 개방 시 로봇 서보 전원 즉시 차단(정지) 테스트',
+          '티치 펜던트(교시기) 수동 모드 전환 및 비상정지(E-Stop) 작동 확인',
+          '그리퍼·공압 라인 잔압 배기 완료 및 낙하·협착 위험물 제거',
+          '셀 내부 잔류 작업자 유무 확인 및 출입구 통제 표지판 부착',
+          '안전조치 완료 후 설비 외부 안전구역에서 현장 증빙 사진 촬영'
         ],
         sensors: {
           before: [
@@ -609,9 +620,13 @@
         beforeAction: '⚠️ 손 감지 센서가 꺼져 있고, 기계가 내려오지 않게 막아주는 받침대도 없는 상태입니다.',
         afterAction: '✅ 손 감지 센서를 켜고, 기계가 못 내려오게 안전 받침대 2개를 단단히 끼웠습니다.',
         defaultChecklist: [
-          '주전원 차단 및 개인 LOTO 자물쇠 체결',
-          '잔압 배기 게이지 0 bar 확인',
-          '안전 받침대 2개 체결 및 손 감지 센서 정상 작동'
+          '메인 모터 전원 차단 및 투입 인원 전원 개인 LOTO 자물쇠 체결',
+          '유압·공압 라인 잔압 배기 밸브 개방 및 압력 게이지 0 bar 확인',
+          '상부 슬라이드(램) 하강 방지용 안전블록 2개 좌·우 대칭 삽입 완료',
+          '방호장치(광전자식 손 감지 센서·라이트커튼) 정상 작동 테스트',
+          "조작반 전환 스위치 '수동/점검' 고정 및 비상정지(E-Stop) 정상 확인",
+          '금형 주변 유류·슬러그·협착 위험물 정리 및 감시자 배치 확인',
+          '안전블록·LOTO 체결 상태가 모두 보이도록 현장 증빙 사진 촬영'
         ],
         sensors: {
           before: [
@@ -637,9 +652,12 @@
         beforeAction: '⚠️ 사람과 지게차가 같은 길로 다니고 있고, 후진 경고등도 없어서 충돌 위험이 큽니다.',
         afterAction: '✅ 초록색 사람 전용 길과 울타리를 만들고, 지게차 뒤쪽에 파란 경고등을 켰습니다.',
         defaultChecklist: [
-          '보행자 통로 안전 울타리·차단 바 설치 확인',
-          '지게차 후진 파란 경고등·경보음 작동 확인',
-          '유도자 배치 및 작업 구역 출입 통제 확인'
+          '보행자 통로와 지게차 주행로 사이 안전 울타리·차단 바 설치 확인',
+          '지게차 후진 블루스팟(바닥 경고등) 및 후진 경보음 정상 작동 확인',
+          '사각지대 반사경 점검 및 작업 구역 전담 신호수(유도자) 배치',
+          '적재물 높이·시야 확보 확인 및 제한속도(10km/h 이하) 준수 안내',
+          '통로 바닥 장애물·미끄럼 요소 제거 및 출입 통제 표지판 설치',
+          '보행 통로 분리 및 경고등 점등 상태 현장 증빙 사진 촬영'
         ],
         sensors: {
           before: [
@@ -656,6 +674,39 @@
         focusPoints: [
           { label: '창고 통로 전체 보기', pos: [8.5, 7.2, 10.0], target: [0, 0.8, 1.0] },
           { label: '사람 전용 길 보기', pos: [-5.5, 3.6, 6.8], target: [-1.5, 0.9, 2.5] }
+        ]
+      },
+      confined_space: {
+        defaultLocation: '폐수처리장 집수조 맨홀 (밀폐공간)',
+        subtitle: '산소·유해가스 측정과 강제 환기, 외부 감시인 없이 맨홀에 들어가면 즉시 질식할 수 있습니다.',
+        defaultScore: 18,
+        beforeAction: '⚠️ 산소농도 15.8%(결핍) 상태에서 환기팬·감시인·구조장비 없이 단독 진입 시도 중입니다.',
+        afterAction: '✅ 산소 20.9% 정상 확인, 급기 환기팬 가동, 외부 전담 감시인 및 삼각대 구조장비 배치를 완료했습니다.',
+        defaultChecklist: [
+          '작업 전 복합가스측정기로 산소농도(18% 이상 23.5% 미만) 측정 확인',
+          '유해가스(탄산가스 1.5% 미만, 황화수소 10ppm 미만, 일산화탄소 30ppm 미만) 확인',
+          '급·배기 이동식 환기팬 가동 및 작업 중 연속 환기 유지 확인',
+          '밀폐공간 출입구 외부 전담 감시인 배치 및 무전기·비상연락망 확보',
+          '송기마스크·안전대·구명밧줄(삼각대 권양기) 등 비상 구조장비 비치',
+          '출입 인원 명부·출입 시각 기록 및 관계자 외 출입금지 표지판 설치',
+          '가스측정기 수치·환기 덕트·외부 감시인이 보이도록 현장 사진 촬영'
+        ],
+        sensors: {
+          before: [
+            { name: '내부 산소농도', val: '15.8% (산소결핍 위험)', danger: true },
+            { name: '이동식 환기팬', val: '미가동 (정지)', danger: true },
+            { name: '외부 전담 감시인', val: '미배치 (단독 진입)', danger: true }
+          ],
+          after: [
+            { name: '내부 산소농도', val: '20.9% (정상 범위)', danger: false },
+            { name: '이동식 환기팬', val: '연속 급기 가동 중', danger: false },
+            { name: '외부 전담 감시인', val: '배치 및 삼각대 체결', danger: false }
+          ]
+        },
+        focusPoints: [
+          { label: '맨홀 구역 전체 보기', pos: [7.8, 6.2, 8.8], target: [0, 1.0, 0] },
+          { label: '맨홀 입구·환기덕트 보기', pos: [3.6, 3.4, 4.4], target: [0, 0.8, 0] },
+          { label: '외부 감시인·삼각대 보기', pos: [-4.2, 3.6, 4.6], target: [-1.4, 1.4, 0.6] }
         ]
       }
     };
@@ -1085,6 +1136,121 @@
       animUpdate = (t) => { fl.position.x = Math.sin(t * 1.4) * 3.2 + 1.2; };
     }
 
+    // 4번째 시나리오: 밀폐공간(집수조 맨홀) 3D 씬
+    function buildConfinedScene(isAfter) {
+      // 작업 구역 바닥 표시
+      const zone = new THREE.Mesh(
+        new THREE.CircleGeometry(3.6, 36),
+        new THREE.MeshBasicMaterial({
+          color: isAfter ? 0x16a34a : 0xdc2626,
+          transparent: true, opacity: 0.2
+        })
+      );
+      zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02;
+      stageGroup.add(zone);
+
+      // 맨홀 콘크리트 테두리 & 내부 어두운 수직 통로
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.25, 0.22, 28, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, side: THREE.DoubleSide, roughness: 0.7 })
+      );
+      rim.position.y = 0.11; stageGroup.add(rim);
+
+      const pitHole = new THREE.Mesh(
+        new THREE.CircleGeometry(1.12, 28),
+        new THREE.MeshBasicMaterial({ color: 0x020617 })
+      );
+      pitHole.rotation.x = -Math.PI / 2; pitHole.position.y = 0.03;
+      stageGroup.add(pitHole);
+
+      // 옆에 치워진 맨홀 철제 뚜껑
+      const lid = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.08, 1.08, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 })
+      );
+      lid.position.set(1.85, 0.04, -1.1); stageGroup.add(lid);
+
+      // 사다리
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.5 });
+      [-0.25, 0.25].forEach(lx => {
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), railMat);
+        rail.position.set(lx, 0.35, 0.75); rail.rotation.x = -0.18;
+        stageGroup.add(rail);
+      });
+
+      // 유해가스 구름(위험 시 붉은 독가스, 안전 시 맑은 공기)
+      let gasCloud = null;
+      if (!isAfter) {
+        gasCloud = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.05, 1.05, 0.8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32 })
+        );
+        gasCloud.position.y = 0.45;
+        stageGroup.add(gasCloud);
+
+        // 맨홀 내부에 상반신만 보이며 단독 진입 중인 위험 작업자
+        const victim = createWorker(0xfacc15);
+        victim.position.set(0, -0.75, 0.2);
+        stageGroup.add(victim);
+
+        addLabel3D('☠️ 산소 15.8% · 유해가스 정체!', 0, 1.5, 0, false);
+        addLabel3D('🚨 환기팬·감시인 없이 단독 진입!', 0, 1.15, 0.4, false);
+      } else {
+        // 안전 울타리(4면 기둥)
+        const postMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+        [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 10), postMat);
+          post.position.set(px, 0.5, pz); stageGroup.add(post);
+        });
+
+        // 삼각대 구조장비(Tripod)
+        const legMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.6 });
+        [[0, -1.35], [-1.2, 1.05], [1.2, 1.05]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.65, 10), legMat);
+          leg.position.set(lx * 0.5, 1.2, lz * 0.5);
+          leg.lookAt(0, 2.45, 0);
+          leg.rotateX(Math.PI / 2);
+          stageGroup.add(leg);
+        });
+        const rope = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.015, 0.015, 2.4, 8),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        rope.position.set(0, 1.2, 0); stageGroup.add(rope);
+
+        // 이동식 급기 환기팬 + 맨홀 내부로 연결된 노란 덕트
+        const fanBox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.75, 0.75),
+          new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.4 })
+        );
+        fanBox.position.set(2.3, 0.38, 0.8); fanBox.castShadow = true; stageGroup.add(fanBox);
+
+        const duct = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.16, 2.2, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+        );
+        duct.position.set(1.25, 0.35, 0.55);
+        duct.rotation.z = Math.PI / 2.2;
+        stageGroup.add(duct);
+
+        // 외부 전담 감시인
+        const watcher = createWorker(0x22c55e);
+        watcher.position.set(-1.9, 0, 1.3);
+        watcher.rotation.y = Math.PI * 0.65;
+        stageGroup.add(watcher);
+
+        addLabel3D('✅ 산소 20.9% · 급기 환기팬 가동', 2.3, 1.3, 0.8, true);
+        addLabel3D('🛟 삼각대 구조장비·구명줄 체결', 0, 2.65, 0, true);
+        addLabel3D('👷 외부 전담 감시인 상시 대기', -1.9, 2.1, 1.3, true);
+      }
+
+      animUpdate = (t) => {
+        if (gasCloud) {
+          gasCloud.position.y = 0.45 + Math.sin(t * 2.5) * 0.12;
+        }
+      };
+    }
+
     function renderCurrent() {
       clearStage();
       const meta = SCENARIO_META[currentSceneKey];
@@ -1092,7 +1258,8 @@
 
       if (currentSceneKey === 'robot_interlock') buildRobotScene(isAfter);
       else if (currentSceneKey === 'press_pinch') buildPressScene(isAfter);
-      else buildForkliftScene(isAfter);
+      else if (currentSceneKey === 'forklift_pedestrian') buildForkliftScene(isAfter);
+      else buildConfinedScene(isAfter);
 
       const displayLocation = (customLocation && currentSceneKey === (params.get('scenario') || currentSceneKey))
         ? customLocation : meta.defaultLocation;
@@ -1264,6 +1431,12 @@
         pfItems[idx].result = val;
         drawPFCards();
       }
+    });
+
+    // 시연용 전체 P 일괄 선택
+    document.getElementById('btn-bulk-p').addEventListener('click', () => {
+      pfItems.forEach(item => { item.result = 'P'; });
+      drawPFCards();
     });
 
     document.getElementById('photo-input').addEventListener('change', (e) => {
@@ -1534,6 +1707,7 @@
       btn.addEventListener('click', () => {
         currentSceneKey = btn.dataset.scene;
         renderCurrent();
+        renderPFList();
         const firstFocus = SCENARIO_META[currentSceneKey].focusPoints[0];
         if (firstFocus) focusCamera(firstFocus.pos, firstFocus.target);
       });
