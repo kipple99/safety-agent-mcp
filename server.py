@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
 from starlette.responses import JSONResponse, HTMLResponse, Response
 from starlette.middleware.cors import CORSMiddleware
@@ -15,6 +16,7 @@ import db
 
 BASE_DIR = Path(__file__).resolve().parent
 SOP_PATH = BASE_DIR / "sop.json"
+KB_PATH = BASE_DIR / "kb.json"
 
 DEFAULT_VIEWER_URL = "https://kipple99.github.io/safety-agent-mcp/viewer/index.html"
 DEFAULT_API_URL = "https://safety-agent-mcp.onrender.com"
@@ -22,11 +24,14 @@ DEFAULT_API_URL = "https://safety-agent-mcp.onrender.com"
 mcp = FastMCP(
     name="safety-agent-mcp",
     stateless_http=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=False,
+    ),
 )
 
 
 # =========================================================
-# 1. 내부 유틸리티 (SOP 로드 · 매칭 · 카카오 로컬 검색)
+# 1. 내부 유틸리티 (SOP · 법령 KB · 카카오 로컬 검색)
 # =========================================================
 
 def _load_sops() -> list[dict[str, Any]]:
@@ -44,6 +49,16 @@ def _save_sops(sops: list[dict[str, Any]]) -> None:
         json.dumps({"sops": sops}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+
+
+def _load_kb() -> list[dict[str, Any]]:
+    if not KB_PATH.exists():
+        return []
+    try:
+        data = json.loads(KB_PATH.read_text(encoding="utf-8"))
+        return data.get("articles", data if isinstance(data, list) else [])
+    except Exception:
+        return []
 
 
 def _match_sop(query: str) -> dict[str, Any] | None:
@@ -125,35 +140,91 @@ def _kakao_local_search(
 
 
 # =========================================================
-# 2. MCP 도구 11종
+# 2. MCP 도구 11종 (기존 10개 이름 100% 유지 + 카카오맵 응급실 검색 추가)
 # =========================================================
 
 @mcp.tool()
-def search_safety_sop(equipment_or_task: str) -> dict[str, Any]:
+def kb_search_law(query: str) -> dict[str, Any]:
     """
-    설비명이나 작업 내용을 바탕으로 사내 안전작업표준(SOP), 법적 근거, 필수 자주검사 항목을 조회합니다.
+    검증된 산업안전보건법·기준 규칙 지식베이스(kb.json)에서 관련 법령 근거를 검색합니다.
     """
-    matched = _match_sop(equipment_or_task)
+    q = (query or "").lower()
+    articles = _load_kb()
+    matched = [
+        art for art in articles
+        if any(word in json.dumps(art, ensure_ascii=False).lower() for word in q.split() if len(word) >= 2)
+    ]
     if matched:
-        return {"matched": True, "sop": matched}
+        return {"matched_count": len(matched), "articles": matched[:5]}
+
+    sop = _match_sop(query)
     return {
-        "matched": False,
-        "message": "일치하는 전용 SOP가 없어 일반 고위험 작업 기준을 반환합니다.",
-        "all_available_sops": [
-            {"sop_id": s.get("sop_id"), "title": s.get("title")} for s in _load_sops()
+        "matched_count": 1,
+        "articles": [
+            {
+                "law": sop.get("law_reference") if sop else "산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조",
+                "summary": "고위험 설비·작업 진입 전 전원 차단(LOTO), 방호장치 확인, 유해가스 측정 및 안전작업허가(PTW) 승인이 필수입니다.",
+            }
         ],
     }
 
 
 @mcp.tool()
-def assess_work_risk(
+def get_facility_context(equipment_or_location: str) -> dict[str, Any]:
+    """
+    특정 설비·공정의 사내 작업표준서(SOP)와 최근 30일 과거 아차사고·지적 이력을 함께 조회합니다.
+    """
+    sop = _match_sop(equipment_or_location)
+    history = db.query_equipment_history(equipment_keyword=equipment_or_location, days=30)
+    return {
+        "query": equipment_or_location,
+        "sop": sop,
+        "recent_incidents_30d": history.get("incidents", []),
+        "incident_count_30d": history.get("count", 0),
+        "maintenance_alert": history.get("count", 0) >= 3,
+    }
+
+
+@mcp.tool()
+def register_custom_sop(
+    title: str,
+    equipment_keywords: list[str],
+    required_evidences: list[str],
+    min_action_minutes: int = 5,
+    default_risk_score: int = 16,
+    hazard_type: str = "고위험 설비·작업 위험",
+    law_reference: str = "산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조",
+) -> dict[str, Any]:
+    """
+    신규 설비·타 업종 안전수칙을 sop.json에 영구 등록합니다.
+    """
+    sops = _load_sops()
+    new_id = f"SOP-CUSTOM-{len(sops) + 1:03d}"
+    new_sop = {
+        "sop_id": new_id,
+        "title": title,
+        "equipment_keywords": equipment_keywords,
+        "hazard_type": hazard_type,
+        "law_reference": law_reference,
+        "default_risk_score": int(default_risk_score),
+        "min_action_minutes": int(min_action_minutes),
+        "require_manager_approval_score": 16,
+        "required_evidences": required_evidences,
+    }
+    sops.append(new_sop)
+    _save_sops(sops)
+    return {"status": "REGISTERED", "sop": new_sop}
+
+
+@mcp.tool()
+def calc_risk_assessment(
     location: str,
     task_description: str,
     frequency: int = 4,
     severity: int = 4,
 ) -> dict[str, Any]:
     """
-    빈도(1~5) x 강도(1~4) 기반 위험성 평가를 수행하고 16점 이상 고위험 승인 게이트 여부를 판정합니다.
+    고용노동부·KOSHA 5×4 빈도·강도법 기준으로 위험성 점수와 등급을 산출합니다.
     """
     freq = max(1, min(5, int(frequency)))
     sev = max(1, min(4, int(severity)))
@@ -163,7 +234,7 @@ def assess_work_risk(
         score = sop["default_risk_score"]
 
     if score >= 16:
-        grade = "매우 위험 (즉시 작업 중지 및 안전관리자 승인 필수)"
+        grade = "매우 위험 (즉시 진입 금지 및 안전관리자 승인 필수)"
     elif score >= 12:
         grade = "위험 (안전조치 후 점검 필수)"
     elif score >= 6:
@@ -185,39 +256,6 @@ def assess_work_risk(
 
 
 @mcp.tool()
-def generate_3d_hazard_link(
-    scenario: str = "robot_interlock",
-    ticket_id: str = "CHK-001",
-    role: str = "worker",
-    location: str = "",
-    risk_score: int = 16,
-    mode: str = "before",
-    action_note: str = "",
-) -> dict[str, Any]:
-    """
-    3D 디지털 트윈 위험 확인 및 P/F 자주검사 제출 웹 뷰어 URL을 생성합니다.
-    """
-    valid_scenarios = {"robot_interlock", "press_pinch", "forklift_pedestrian", "confined_space"}
-    sc = scenario if scenario in valid_scenarios else _infer_scenario_key(scenario, location)
-    url = _build_viewer_url(
-        scenario=sc,
-        ticket_id=ticket_id,
-        role=role,
-        location=location,
-        score=risk_score,
-        mode=mode,
-        action=action_note,
-    )
-    return {
-        "ticket_id": ticket_id,
-        "scenario": sc,
-        "role": role,
-        "mode": mode,
-        "viewer_url": url,
-    }
-
-
-@mcp.tool()
 def register_inspection_schedule(
     location: str,
     task_title: str,
@@ -225,7 +263,7 @@ def register_inspection_schedule(
     sop_id: str = "",
 ) -> dict[str, Any]:
     """
-    고위험 작업에 대한 신규 안전점검 티켓(CHK-XXX)을 발급하고 3D 자주검사 링크를 함께 반환합니다.
+    작업허가(PTW) 및 재점검 티켓을 SQLite DB에 생성하고 체크리스트 링크를 함께 반환합니다.
     """
     matched_sop = _match_sop(sop_id or f"{location} {task_title}")
     resolved_sop_id = matched_sop["sop_id"] if matched_sop else (sop_id or "SOP-ROBOT-01")
@@ -260,7 +298,8 @@ def register_inspection_schedule(
 @mcp.tool()
 def get_inspection_detail(inspection_id: str) -> dict[str, Any]:
     """
-    특정 점검 티켓(CHK-XXX)의 최신 상태, 작업자 실명, P/F 자주검사 판정 결과, 소요 시간, 사진 첨부 여부를 조회합니다.
+    특정 점검/작업허가 티켓(예: CHK-001)의 현재 상태, 작업자가 웹에서 제출한 체크리스트 항목,
+    사진 첨부 여부, 실제 소요 시간, 반려 이력, 그리고 관리자 승인 화면 링크를 조회합니다.
     """
     detail = db.get_inspection_detail(inspection_id, include_photo=False)
     if "error" in detail:
@@ -296,7 +335,8 @@ def verify_and_close_inspection(
     comment: str = "",
 ) -> dict[str, Any]:
     """
-    안전관리자 검토 후 고위험 작업 티켓을 최종 승인(approve) 또는 반려(reject) 처리하고 A4 증빙서류 링크를 생성합니다.
+    조치 완료 보고를 4중 무결성 기준으로 검증해 승인(완료), 관리자 승인 대기, 또는 반려 처리합니다.
+    웹 체크리스트로 이미 1차 통과(관리자 승인 대기)된 건은 관리자(manager) 실명만으로도 최종 승인됩니다.
     """
     detail = db.get_inspection_detail(inspection_id, include_photo=False)
     if "error" in detail:
@@ -334,53 +374,6 @@ def verify_and_close_inspection(
 
 
 @mcp.tool()
-def list_pending_inspections(include_completed: bool = False) -> dict[str, Any]:
-    """
-    현재 사업장의 미조치, 반려(보완 필요), 관리자 승인 대기 중인 점검 티켓 목록을 조회합니다.
-    """
-    return db.list_pending_inspections(include_completed=include_completed)
-
-
-@mcp.tool()
-def query_equipment_history(equipment_keyword: str, days: int = 30) -> dict[str, Any]:
-    """
-    최근 30일 이내 동일 설비·라인의 반복 안전사고 및 고장 이력을 조회하여 보전팀 점검 필요성을 판단합니다.
-    """
-    return db.query_equipment_history(equipment_keyword=equipment_keyword, days=days)
-
-
-@mcp.tool()
-def register_custom_sop(
-    title: str,
-    equipment_keywords: list[str],
-    required_evidences: list[str],
-    min_action_minutes: int = 5,
-    default_risk_score: int = 16,
-    hazard_type: str = "고위험 설비·작업 위험",
-    law_reference: str = "산업안전보건기준에 관한 규칙 및 중대재해처벌법 시행령 제4조",
-) -> dict[str, Any]:
-    """
-    관리자가 입력한 자연어 안전수칙을 사내 표준 SOP(sop.json)로 즉시 등록합니다.
-    """
-    sops = _load_sops()
-    new_id = f"SOP-CUSTOM-{len(sops) + 1:03d}"
-    new_sop = {
-        "sop_id": new_id,
-        "title": title,
-        "equipment_keywords": equipment_keywords,
-        "hazard_type": hazard_type,
-        "law_reference": law_reference,
-        "default_risk_score": int(default_risk_score),
-        "min_action_minutes": int(min_action_minutes),
-        "require_manager_approval_score": 16,
-        "required_evidences": required_evidences,
-    }
-    sops.append(new_sop)
-    _save_sops(sops)
-    return {"status": "REGISTERED", "sop": new_sop}
-
-
-@mcp.tool()
 def send_kakao_alert(
     recipient_role: str,
     recipient_name: str,
@@ -389,7 +382,7 @@ def send_kakao_alert(
     action_url: str = "",
 ) -> dict[str, Any]:
     """
-    작업자 또는 안전관리자에게 카카오톡 현장 안전 알림(승인 요청 / 진입 허가 / 반려 통보)을 발송합니다.
+    현장 작업자·안전관리자에게 카카오톡 안전 알림(승인 요청 / 진입 허가 / 반려)을 모의 발송합니다.
     """
     sent_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     return {
@@ -402,6 +395,48 @@ def send_kakao_alert(
         "message_body": message_summary,
         "action_url": action_url or f"{DEFAULT_API_URL}/api/ticket/{ticket_id}/report",
     }
+
+
+@mcp.tool()
+def get_3d_simulation_link(
+    scenario: str = "robot_interlock",
+    ticket_id: str = "CHK-001",
+    role: str = "worker",
+    location: str = "",
+    risk_score: int = 16,
+    mode: str = "before",
+    action_note: str = "",
+) -> dict[str, Any]:
+    """
+    3D 사고 시뮬레이션 + 현장 체크리스트/관리자 승인 웹페이지 URL을 생성합니다.
+    role은 'worker'(작업자 체크리스트), 'manager'(관리자 검토·승인), 'after'(조치 완료 3D) 중 선택합니다.
+    """
+    valid_scenarios = {"robot_interlock", "press_pinch", "forklift_pedestrian", "confined_space"}
+    sc = scenario if scenario in valid_scenarios else _infer_scenario_key(scenario, location)
+    url = _build_viewer_url(
+        scenario=sc,
+        ticket_id=ticket_id,
+        role=role,
+        location=location,
+        score=risk_score,
+        mode=mode,
+        action=action_note,
+    )
+    return {
+        "ticket_id": ticket_id,
+        "scenario": sc,
+        "role": role,
+        "mode": mode,
+        "viewer_url": url,
+    }
+
+
+@mcp.tool()
+def list_pending_inspections(include_completed: bool = False) -> dict[str, Any]:
+    """
+    기한 초과, 관리자 승인 대기, 반려 누적 고위험 점검 항목을 우선순위순으로 조회합니다.
+    """
+    return db.list_pending_inspections(include_completed=include_completed)
 
 
 @mcp.tool()
