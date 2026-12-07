@@ -1,5 +1,6 @@
 import os
 import json
+import sqlite3
 import urllib.request
 import urllib.parse
 from datetime import datetime
@@ -31,7 +32,7 @@ mcp = FastMCP(
 
 
 # =========================================================
-# 1. 내부 유틸리티 (SOP · 법령 KB · 카카오 로컬 검색)
+# 1. 내부 유틸리티 (SOP · 법령 KB · 안전 DB 조회 · 카카오 검색)
 # =========================================================
 
 def _load_sops() -> list[dict[str, Any]]:
@@ -115,6 +116,87 @@ def _build_viewer_url(
     return f"{viewer_base}?{urllib.parse.urlencode(query)}"
 
 
+def _resolve_db_file() -> Path:
+    db_file = getattr(db, "DB_PATH", None)
+    if db_file and Path(db_file).exists():
+        return Path(db_file)
+    for name in ("safety.db", "inspections.db", "database.db"):
+        p = BASE_DIR / name
+        if p.exists():
+            return p
+    for candidate in BASE_DIR.glob("*.db"):
+        return candidate
+    return BASE_DIR / "safety.db"
+
+
+def _fetch_ticket_safe(ticket_id: str, include_photo: bool = True) -> dict[str, Any]:
+    """
+    db.py의 함수명 차이에 무관하게 티켓 상세·SOP·재발이력을 안전하게 조회합니다.
+    """
+    for fn_name in ("get_inspection_detail", "get_inspection", "get_ticket", "fetch_inspection"):
+        fn = getattr(db, fn_name, None)
+        if callable(fn):
+            try:
+                res = fn(ticket_id, include_photo=include_photo)
+            except TypeError:
+                res = fn(ticket_id)
+            if isinstance(res, dict):
+                if "ticket" in res:
+                    if not include_photo and isinstance(res["ticket"], dict):
+                        t_copy = dict(res["ticket"])
+                        t_copy.pop("photo_data", None)
+                        return {**res, "ticket": t_copy}
+                    return res
+                if "error" not in res:
+                    t_copy = dict(res)
+                    if not include_photo:
+                        t_copy.pop("photo_data", None)
+                    sop = _match_sop(f"{t_copy.get('sop_id','')} {t_copy.get('location','')} {t_copy.get('title','')}")
+                    return {"ticket": t_copy, "sop": sop or {}, "recent_incidents_30d": []}
+
+    db_file = _resolve_db_file()
+    if not db_file.exists():
+        if hasattr(db, "init_db"):
+            db.init_db()
+
+    conn = sqlite3.connect(str(db_file))
+    conn.row_factory = sqlite3.Row
+    try:
+        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+        target_table = "inspections" if "inspections" in tables else (tables[0] if tables else None)
+        if not target_table:
+            return {"error": f"티켓({ticket_id}) 테이블이 초기화되지 않았습니다."}
+
+        row = conn.execute(f"SELECT * FROM {target_table} WHERE id = ?", (ticket_id,)).fetchone()
+        if not row:
+            return {"error": f"티켓({ticket_id})을 찾을 수 없습니다."}
+
+        t = dict(row)
+        for json_col in ("checklist", "evidences"):
+            if isinstance(t.get(json_col), str):
+                try:
+                    t[json_col] = json.loads(t[json_col])
+                except Exception:
+                    t[json_col] = []
+
+        if not include_photo:
+            t.pop("photo_data", None)
+
+        sop = _match_sop(f"{t.get('sop_id','')} {t.get('location','')} {t.get('title','')}")
+        recent_incidents = []
+        if "incidents" in tables and t.get("location"):
+            kw = str(t["location"]).split()[0]
+            inc_rows = conn.execute(
+                "SELECT * FROM incidents WHERE location LIKE ? OR summary LIKE ? ORDER BY rowid DESC LIMIT 5",
+                (f"%{kw}%", f"%{kw}%"),
+            ).fetchall()
+            recent_incidents = [dict(r) for r in inc_rows]
+
+        return {"ticket": t, "sop": sop or {}, "recent_incidents_30d": recent_incidents}
+    finally:
+        conn.close()
+
+
 def _kakao_local_search(
     query: str,
     x: str | None = None,
@@ -140,7 +222,7 @@ def _kakao_local_search(
 
 
 # =========================================================
-# 2. MCP 도구 11종 (기존 10개 이름 100% 유지 + 카카오맵 응급실 검색 추가)
+# 2. MCP 도구 11종
 # =========================================================
 
 @mcp.tool()
@@ -301,7 +383,7 @@ def get_inspection_detail(inspection_id: str) -> dict[str, Any]:
     특정 점검/작업허가 티켓(예: CHK-001)의 현재 상태, 작업자가 웹에서 제출한 체크리스트 항목,
     사진 첨부 여부, 실제 소요 시간, 반려 이력, 그리고 관리자 승인 화면 링크를 조회합니다.
     """
-    detail = db.get_inspection_detail(inspection_id, include_photo=False)
+    detail = _fetch_ticket_safe(inspection_id, include_photo=False)
     if "error" in detail:
         return detail
 
@@ -336,9 +418,8 @@ def verify_and_close_inspection(
 ) -> dict[str, Any]:
     """
     조치 완료 보고를 4중 무결성 기준으로 검증해 승인(완료), 관리자 승인 대기, 또는 반려 처리합니다.
-    웹 체크리스트로 이미 1차 통과(관리자 승인 대기)된 건은 관리자(manager) 실명만으로도 최종 승인됩니다.
     """
-    detail = db.get_inspection_detail(inspection_id, include_photo=False)
+    detail = _fetch_ticket_safe(inspection_id, include_photo=False)
     if "error" in detail:
         return detail
 
@@ -409,7 +490,6 @@ def get_3d_simulation_link(
 ) -> dict[str, Any]:
     """
     3D 사고 시뮬레이션 + 현장 체크리스트/관리자 승인 웹페이지 URL을 생성합니다.
-    role은 'worker'(작업자 체크리스트), 'manager'(관리자 검토·승인), 'after'(조치 완료 3D) 중 선택합니다.
     """
     valid_scenarios = {"robot_interlock", "press_pinch", "forklift_pedestrian", "confined_space"}
     sc = scenario if scenario in valid_scenarios else _infer_scenario_key(scenario, location)
@@ -542,7 +622,7 @@ async def api_get_ticket(request: Request) -> Response:
     if request.method == "OPTIONS":
         return Response(status_code=204, headers=_cors_headers())
     ticket_id = request.path_params["ticket_id"]
-    detail = db.get_inspection_detail(ticket_id, include_photo=True)
+    detail = _fetch_ticket_safe(ticket_id, include_photo=True)
     if "error" in detail:
         return JSONResponse(detail, status_code=404, headers=_cors_headers())
     return JSONResponse(detail, headers=_cors_headers())
@@ -555,7 +635,7 @@ async def api_submit_worker_checklist(request: Request) -> Response:
     ticket_id = request.path_params["ticket_id"]
     body = await request.json()
 
-    detail = db.get_inspection_detail(ticket_id, include_photo=False)
+    detail = _fetch_ticket_safe(ticket_id, include_photo=False)
     if "error" in detail:
         return JSONResponse(detail, status_code=404, headers=_cors_headers())
 
@@ -591,9 +671,9 @@ async def api_review_ticket(request: Request) -> Response:
 async def get_ticket_a4_report(request: Request) -> Response:
     try:
         ticket_id = request.path_params["ticket_id"]
-        detail = db.get_inspection_detail(ticket_id, include_photo=True)
+        detail = _fetch_ticket_safe(ticket_id, include_photo=True)
         if "error" in detail:
-            return HTMLResponse(f"<h2>티켓({ticket_id})을 찾을 수 없습니다.</h2>", status_code=404)
+            return HTMLResponse(f"<h2>{detail['error']}</h2>", status_code=404)
 
         t = detail.get("ticket") or {}
         sop = detail.get("sop") or {}
